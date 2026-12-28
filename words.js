@@ -16,6 +16,8 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  if(cut(/\s(?:it'?s )?(urgent(?:ly)?|asap|as soon as possible|high priority)(?=[\s,])/i))o.first=true;
  const wd='(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?',mo='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*',find=x=>D.findIndex(d=>d.slice(0,3).toLowerCase()===x.slice(0,3).toLowerCase()),t0=day(today).getDay(),ahead=n=>plus(today,(n-t0+7)%7||7);
  const dm=(d,mn,y)=>{let yy=Number(y)||day(today).getFullYear();if(yy<100)yy+=2000;let x=new Date(yy,mn,d);if(x.getMonth()!==mn)return'';let k=key(x);if(!y&&k<today)k=key(new Date(yy+1,mn,d));return k};
+ s=s.replace(/(\s(?:at |from |to |until |till )?)([01]\d|2[0-3])([0-5]\d)(?: ?(?:hrs|hours|h))?(?=[\s,])/g,(x,a,h,n)=>/at |from |to |until |till /.test(a)||/hrs|hours|h$/.test(x)?a+(h%12||12)+':'+n+(h<12?'am':'pm'):x);
+ let from='';if(cut(new RegExp(',?\\s(?:start(?:s|ing)?(?: again| back)?|beginning|resum(?:es|ing))(?: again)? (?:from |on )?(?:the )?(?:'+wd+',? )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? '+mo+'(?:,? (20\\d\\d))?(?=[\\s,])','i')))from=dm(+m[2],M.findIndex(x=>x.slice(0,3).toLowerCase()===m[3].toLowerCase()),m[4]);
  if(cut(new RegExp('\\s(?:on )?every (other )?'+wd+'(?=[\\s,])','i'))){o.date=find(m[2])===t0?today:ahead(find(m[2]));o.rep=m[1]?'14':'7'}
  else if(cut(new RegExp('\\s(?:on |by )?(?:the )?(?:'+wd+',? )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? '+mo+'(?:,? (20\\d\\d))?(?=[\\s,])','i')))o.date=dm(+m[2],M.findIndex(x=>x.slice(0,3).toLowerCase()===m[3].toLowerCase()),m[4]);
  else if(cut(new RegExp('\\s(?:on |by )?'+mo+' (\\d{1,2})(?:st|nd|rd|th)?(?:,? (20\\d\\d))?(?=[\\s,])','i')))o.date=dm(+m[2],M.findIndex(x=>x.slice(0,3).toLowerCase()===m[1].toLowerCase()),m[3]);
@@ -33,8 +35,9 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  else if(cut(/\sfrom (\d{1,2})(?:[:.](\d\d))? ?(?:-|–|to|until|till) ?(\d{1,2})(?:[:.](\d\d))?(?=[\s,])/i)){o.time=hm(m[1],m[2]);o.end=hm(m[3],m[4])}
  else if(cut(/\s(?:at |by )?(\d{1,2})(?:[:.](\d\d))? ?([ap]\.?m\.?)(?=[\s,])/i)||cut(/\sat (\d{1,2})(?:[:.](\d\d))?(?=[\s,])/i))o.time=hm(m[1],m[2],m[3]);
  else if(cut(/\sat (?:noon|midday)(?=[\s,])/i))o.time='12:00';
+ if(from){if(o.rep){const w=day(o.date).getDay();o.date=plus(from,(w-day(from).getDay()+7)%7)}else o.date=from}
  if(o.time&&!o.date)o.date=today;
- s=s.replace(/\s+/g,' ').replace(/\s+,/g,',').replace(/^[\s,-]+|[\s,-]+$/g,'').replace(/\s(on|at|by|for)$/i,'');
+ s=s.replace(/\s+/g,' ').replace(/\s+,/g,',').replace(/^[\s,-]+|[\s,-]+$/g,'').replace(/\s(on|at|by|for|is|is on|starts?)$/i,'');
  o.title=s?s[0].toUpperCase()+s.slice(1):text.trim();
  const verb=VERB.test(s);
  if(!asked&&!verb&&o.date&&(o.time||/\b(party|birthday|dinner|lunch|breakfast|brunch|drinks|appointment|dentist|doctor|gp|physio|swimming|soccer|recorder|class|lesson|concert|assembly|holiday|trip|flight|wedding|meeting|visit|playdate|bbq|picnic)\b/i.test(s)))o.kind='event';
