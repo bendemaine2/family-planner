@@ -3,8 +3,9 @@ const D=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 const p2=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),day=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)},plus=(k,n)=>{const d=day(k);d.setDate(d.getDate()+n);return key(d)},gap=(a,b)=>Math.round((day(b)-day(a))/864e5);
 const nice=(k,t)=>k===t?'today':k===plus(t,1)?'tomorrow':(d=>D[d.getDay()].slice(0,3)+' '+d.getDate()+' '+M[d.getMonth()].slice(0,3))(day(k));
 const clock=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);return(h%12||12)+(m?':'+p2(m):'')+(h<12?' am':' pm')};
+const VERB=/^(buy|get|grab|call|ring|phone|book|pay|pick|drop|send|return|fix|order|clean|email|text|message|take|bring|put|sort|make|find|wash|collect|organi[sz]e|renew|confirm|check|post|cancel|replace|pack|wrap|print|sign|fill|write|move|sell|list|bake|cook|charge|empty|mow|paint|sand|install|tidy|plan|research|ask|tell|finish|start|set|do|register|enrol|submit|apply|update|look)\b/i;
 /* does item i happen on day k */
-function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return false;const a=day(i.date),b=day(k);
+function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return!!i.until&&k<=i.until;const a=day(i.date),b=day(k);
  if(i.rep==='m')return b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
  if(i.rep==='y')return a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();return gap(i.date,k)%Number(i.rep)===0}
 function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={title:'',kind:'job',who:'',date:'',time:'',end:'',rep:'',first:false,notes:''},m,asked=false;
@@ -34,7 +35,7 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  if(o.time&&!o.date)o.date=today;
  s=s.replace(/\s+/g,' ').replace(/\s+,/g,',').replace(/^[\s,-]+|[\s,-]+$/g,'').replace(/\s(on|at|by|for)$/i,'');
  o.title=s?s[0].toUpperCase()+s.slice(1):text.trim();
- const verb=/^(buy|get|grab|call|ring|phone|book|pay|pick|drop|send|return|fix|order|clean|email|text|message|take|bring|put|sort|make|find|wash|collect|organi[sz]e|renew|confirm|check|post|cancel|replace|pack|wrap|print|sign|fill|write|move|sell|list|bake|cook|charge|empty|mow|paint|sand|install|tidy|plan|research|ask|tell|finish|start|set|do|register|enrol|submit|apply|update|look)\b/i.test(s);
+ const verb=VERB.test(s);
  if(!asked&&!verb&&o.date&&(o.time||/\b(party|birthday|dinner|lunch|breakfast|brunch|drinks|appointment|dentist|doctor|gp|physio|swimming|soccer|recorder|class|lesson|concert|assembly|holiday|trip|flight|wedding|meeting|visit|playdate|bbq|picnic)\b/i.test(s)))o.kind='event';
  return o}
 if(typeof module!=="undefined")module.exports={read,on,plus,day,key};

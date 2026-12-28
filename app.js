@@ -1,84 +1,200 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],live=false,ready=false,problem='',view='week',person='Everyone',today=key(new Date()),start=today,editing=null,occ=null,timer;
-try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');view=['week','month','jobs'].includes(s.view)?s.view:'week';person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
-const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({view,person}))}catch{}};
+let items=[],shop=[],goals=[],plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july;person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
+const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person,hide,july}))}catch{}};
+const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',money:'Money',looking:'Looking forward',goals:'Goals'};
 const mine=i=>person==='Everyone'||i.who===person||i.who==='Both'||(!who(i.who)&&i.kind==='job');
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
 const at=k=>items.filter(i=>on(i,k)&&mine(i)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
 const time=i=>i.time?clock(i.time)+(i.end?' to '+clock(i.end):''):'';
+const btn=(a,d,text,cls='pill',more='')=>`<button class="${cls}" data-a="${a}" data-d="${E(d)}" ${more}>${text}</button>`;
+const OPEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+const tile=(name,title,right,body)=>`<section class="tile" aria-label="${title}"><div class="top"><h2>${page==='home'&&name?btn('page',name,title+OPEN,''):title}</h2>${right}</div>${body}</section>`;
+
+/* calendar */
 function card(i,k){const w=who(i.who),d=i.kind==='job'&&isDone(i,k),sub=[E(time(i)),w?`<b>${w}</b>`:i.kind==='job'?'Who?':''].filter(Boolean).join(' · ');
- return`<div class="it ${i.kind==='job'?'job':''} ${w} ${d?'done':''}">${i.kind==='job'?`<button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button>`:''}<button data-a="open" data-i="${E(i.id)}" data-d="${k}">${sub?`<small>${sub}</small>`:''}<span class="t">${E(i.title)}</span></button></div>`}
-function drawWeek(){let h='';for(let n=0;n<7;n++){const k=plus(start,n),d=day(k);h+=`<div class="day ${k===today?'now':''}"><button data-a="new" data-d="${k}" aria-label="Add something on ${D[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]}"><span>${k===today?'Today':D[d.getDay()].slice(0,3)}</span><span class="num">${d.getDate()}</span></button><div class="things">${at(k).map(i=>card(i,k)).join('')}</div></div>`}
+ return`<div class="it ${i.kind==='job'?'job':''} ${i.big?'big':''} ${w} ${d?'done':''}">${i.kind==='job'?`<button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button>`:''}<button data-a="open" data-i="${E(i.id)}" data-d="${k}">${sub?`<small>${sub}</small>`:''}<span class="t">${E(i.title)}</span></button></div>`}
+const full=k=>{const d=day(k);return D[d.getDay()]+' '+d.getDate()+' '+M[d.getMonth()]};
+function week(){let h='';for(let n=0;n<7;n++){const k=plus(start,n),d=day(k);h+=`<div class="day ${k===today?'now':''}"><button data-a="day" data-d="${k}" aria-label="${full(k)}"><span>${k===today?'Today':D[d.getDay()].slice(0,3)}</span><span class="num">${d.getDate()}</span></button><div class="things">${at(k).map(i=>card(i,k)).join('')}</div></div>`}
  return`<div class="week">${h}</div>`}
-function drawMonth(){const f=day(start.slice(0,8)+'01'),mo=f.getMonth();let k=plus(key(f),-((f.getDay()+6)%7)),h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('');
- for(let n=0;n<42;n++,k=plus(k,1)){const d=day(k);if(n===35&&d.getMonth()!==mo)break;const a=at(k);h+=`<button data-a="go" data-d="${k}" class="${d.getMonth()===mo?'':'out'} ${k===today?'now':''}" aria-label="${d.getDate()} ${M[d.getMonth()]}, ${a.length} things"><b>${d.getDate()}</b>${a.slice(0,3).map(i=>`<em class="${i.kind==='job'?'job':''} ${who(i.who)}">${E(i.title)}</em>`).join('')}${a.length>3?`<small>${a.length-3} more</small>`:''}</button>`}
+function month(){const f=day(start.slice(0,8)+'01'),mo=f.getMonth();let k=plus(key(f),-((f.getDay()+6)%7)),h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('');
+ for(let n=0;n<42;n++,k=plus(k,1)){const d=day(k);if((n===35||n===28)&&d.getMonth()!==mo)break;const a=at(k);h+=`<button data-a="day" data-d="${k}" class="${d.getMonth()===mo?'':'out'} ${k===today?'now':''}" aria-label="${full(k)}, ${a.length} ${a.length===1?'thing':'things'}"><b>${d.getDate()}</b>${a.slice(0,3).map(i=>`<em class="${i.kind==='job'?'job':''} ${i.big?'big':''} ${who(i.who)}">${E(i.title)}</em>`).join('')}${a.length>3?`<small>${a.length-3} more</small>`:''}</button>`}
  return`<div class="month">${h}</div>`}
-function nextOf(i){if(!i.rep)return i.date;for(let n=0,k=i.date>today?i.date:today;n<800;n++,k=plus(k,1))if(on(i,k)&&!isDone(i,k))return k;return''}
+function range(){const a=day(start);if(mode==='month')return M[a.getMonth()]+' '+a.getFullYear();const b=day(plus(start,6)),s=d=>d.getDate()+' '+M[d.getMonth()].slice(0,3);return s(a)+' to '+s(b)}
+const calendar=()=>tile('calendar','Calendar',`<small>${range()}</small><div class="row ctl"><div class="seg" role="group" aria-label="Show">${['week','month'].map(m=>btn('mode',m,m==='week'?'Week':'Month','',`aria-pressed="${mode===m}"`)).join('')}</div><div class="nav">${btn('shift',-1,'‹','',`aria-label="Earlier"`)}${btn('shift',0,'Today','')}${btn('shift',1,'›','',`aria-label="Later"`)}</div></div>`,mode==='month'?month():week());
+const wide=()=>$('app').clientWidth>=1000;let was=0;new ResizeObserver(()=>{const w=$('app').clientWidth;if(live&&was!==w){was=w;draw()}}).observe($('app'));
+
+/* looking forward: events marked as big, each with its own jobs */
+const parts=id=>items.filter(i=>i.kind==='job'&&i.part===id),tally=id=>{const p=parts(id);return[p.filter(i=>i.done).length,p.length]};
+const bigs=()=>items.filter(i=>i.big&&i.kind==='event'&&mine(i)).map(i=>[i,i.date?(i.until&&i.date<today&&i.until>=today?today:nextOf(i)):'']).filter(([i,k])=>k||!i.date).sort((a,b)=>(a[1]||'9')<(b[1]||'9')?-1:1);
+const sleeps=k=>{const n=gap(today,k);return n<=0?['Now','']:[n,n===1?'sleep':'sleeps']};
+const span=(i,k)=>{const f=x=>D[day(x).getDay()].slice(0,3)+' '+day(x).getDate()+' '+M[day(x).getMonth()].slice(0,3);return i.until&&!i.rep?f(i.date)+' to '+f(i.until):f(k)+(i.time?', '+clock(i.time):'')};
+const doneBar=pct=>`<span class="tr">${bar(pct,100,'b-go')}</span>`;
+function bigCard([i,k],hero){const[d,n]=tally(i.id),next=parts(i.id).filter(x=>!x.done).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1)[0],[c,w]=k?sleeps(k):['',''];
+ return`<button class="bc ${hero?'hero':''}" data-a="plan" data-i="${E(i.id)}"><span class="cd"><span class="num">${c}</span>${w}</span><span class="bt"><span class="bn">${E(i.title)}</span><span class="bd">${span(i,k)}</span>${n?`${doneBar(d/n*100)}<span class="bd">${d} of ${n} jobs done${next?`. Next: ${E(next.title)}`:''}</span>`:'<span class="bd">Nothing planned yet</span>'}</span></button>`}
+function looking(){const all=bigs(),dated=all.filter(x=>x[1]),some=all.filter(x=>!x[1]);
+ if(page==='home')return tile('looking','Looking forward','',`<div class="body">${dated.length?`<ul class="count">${dated.slice(0,3).map(([i,k])=>{const[c,w]=sleeps(k);return`<li><button data-a="plan" data-i="${E(i.id)}"><span class="cd"><span class="num">${c}</span>${w}</span><span>${E(i.title)}<small>${span(i,k)}</small></span></button></li>`}).join('')}</ul>`:'<p class="empty">Nothing big yet. What are you all looking forward to?</p>'}</div>`);
+ const m0=day(today.slice(0,8)+'01'),year=[...Array(12)].map((_,n)=>{const d=new Date(m0.getFullYear(),m0.getMonth()+n+1,1),mk=key(d).slice(0,7);return`<div><b>${M[d.getMonth()].slice(0,3)}</b>${dated.filter(([,k])=>k.slice(0,7)===mk).map(([i])=>`<button data-a="plan" data-i="${E(i.id)}">${E(i.title)}</button>`).join('')}</div>`}).join('');
+ return tile('looking','Looking forward',btn('newbig','','Add something big','pill main'),`<div class="body">${dated.length?bigCard(dated[0],true):'<p class="empty">Nothing with a date yet.</p>'}<div class="year" aria-label="The next twelve months">${year}</div><div class="cards">${dated.slice(1).map(x=>bigCard(x)).join('')}</div>${some.length?`<h3 class="hd">Someday</h3><p class="sub">Things you’d love to do. Tap one to give it a date.</p><div class="row">${some.map(([i])=>`<button class="pill" data-a="plan" data-i="${E(i.id)}">${E(i.title)}</button>`).join('')}</div>`:''}</div>`)}
+
+/* goals: money saved, times done, or a set of jobs finished */
+const prog=g=>{const[h,w]=g.kind==='jobs'?tally(g.id):[g.have,g.want];return{h,w,pct:w?Math.min(100,h/w*100):0,text:g.kind==='$'?`${$$(h)} of ${$$(w)}`:g.kind==='jobs'?`${h} of ${w} jobs`:`${h} of ${w}`}};
+function pace(g){const p=prog(g);if(p.w&&p.h>=p.w)return'Done!';if(!g.by)return'';if(g.by<today)return'The date has passed';const left=Math.max(1,gap(today,g.by)/30.4),need=(p.w-p.h)/left,b=day(g.by),by=`by ${b.getDate()} ${M[b.getMonth()]}${g.by.slice(0,4)>plus(today,180).slice(0,4)?' '+g.by.slice(0,4):''}`;
+ return g.kind==='$'?`About ${$$(Math.ceil(need/10)*10)} a month gets you there ${by}`:g.kind!=='jobs'&&need>=1.5?`About ${Math.round(need)} a month gets you there ${by}`:`${p.w-p.h} to go ${by}`}
+const goalsFor=()=>goals.filter(g=>person==='Everyone'||!who(g.who)||g.who===person);
+function goalStrip(){const l=goalsFor();return`<section class="tile strip" aria-label="Goals"><h2>${btn('page','goals','Goals'+OPEN,'')}</h2>${l.length?`<ul>${l.slice(0,4).map(g=>{const p=prog(g);return`<li><button data-a="page" data-d="goals" data-i="${E(g.id)}"><span class="gn">${E(g.name)}</span>${doneBar(p.pct)}<small>${p.text}</small></button></li>`}).join('')}</ul>`:'<p class="empty">No goals yet.</p>'}</section>`}
+function goalCard(g){const p=prog(g),nx=parts(g.id).filter(i=>!i.done),i=`data-i="${E(g.id)}"`;return`<div class="gc"><button class="gt" data-a="goal" ${i}><span class="bn">${E(g.name)}</span>${g.notes?`<span class="bd">${E(g.notes)}</span>`:''}</button><p class="gp num">${p.text}</p>${doneBar(p.pct)}<p class="bd">${pace(g)}</p>${g.kind==='jobs'?`<div>${nx.slice(0,2).map(x=>line(x,x.date)).join('')}</div>${btn('plan','','All its jobs','more',i)}`:btn('step','',g.kind==='$'?'Add money':'Did one','pill',i)}</div>`}
+function goalPage(){const l=goalsFor(),sets=[['The whole family',l.filter(g=>!who(g.who))],['Ben',l.filter(g=>g.who==='Ben')],['Bridget',l.filter(g=>g.who==='Bridget')]];
+ const set=([t,a])=>a.length?`<h3 class="hd">${t}</h3><div class="cards">${a.map(goalCard).join('')}</div>`:'';
+ return tile('goals','Goals',btn('goal','','Add a goal','pill main'),`<div class="body">${l.length?set(sets[0])+`<div class="two">${sets.slice(1).map(x=>`<div>${set(x)}</div>`).join('')}</div>`:'<p class="empty">Nothing yet. Pick two or three things that would make this a good year.</p>'}</div>`)}
+
+/* jobs */
+function nextOf(i,from=today){if(!i.rep)return i.kind==='event'&&i.date<from?'':i.date;for(let n=0,k=i.date>from?i.date:from;n<800;n++,k=plus(k,1))if(on(i,k)&&!isDone(i,k))return k;return''}
 function line(i,k){const w=who(i.who),d=isDone(i,k),late=k&&k<today&&!d,sub=k?(late?'Was due '+nice(k,today):nice(k,today)[0].toUpperCase()+nice(k,today).slice(1))+(i.time?', '+clock(i.time):''):'';
- return`<div class="jr ${d?'done':''}"><button class="tick" style="height:44px;width:40px" data-a="tick" data-i="${E(i.id)}" data-d="${k||''}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button><button class="name" data-a="open" data-i="${E(i.id)}" data-d="${k||''}"><span class="t">${E(i.title)}</span>${sub?`<small${late?' style="color:var(--warn)"':''}>${E(sub)}</small>`:''}</button><button class="who ${w||'none'}" data-a="who" data-i="${E(i.id)}" aria-label="${E(i.title)}: ${w||'nobody yet'}. Change who">${w||'Who?'}</button></div>`}
-function drawJobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='job'&&mine(i)&&(i.rep||!i.done)){const k=nextOf(i);g[i.first||(k&&k<=today)?'a':!k?'d':gap(today,k)<7?'b':'c'].push([i,k])}
- const srt=a=>a.sort((x,y)=>(x[1]||'9')<(y[1]||'9')?-1:1),sec=(t,a,c='')=>a.length?`<h3 class="${c}">${t}</h3>`+srt(a).map(x=>line(...x)).join(''):'';
- const dn=items.filter(i=>i.kind==='job'&&!i.rep&&i.done&&mine(i)).sort((a,b)=>String(b.done).localeCompare(String(a.done))).slice(0,15),open=$('list').querySelector('details')?.open;
- return(sec('Do first',g.a,'hot')+sec('This week',g.b)+sec('Later',g.c)+sec('No day yet',g.d)||`<p class="empty">${ready?'Nothing to do. Type a job in the bar at the top and it lands here.':''}</p>`)+(dn.length?`<details ${open?'open':''}><summary>Done lately (${dn.length})</summary>${dn.map(i=>line(i,'')).join('')}</details>`:'')}
-function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),t=day(today),s=day(start);
- $('date').textContent=view==='month'?M[s.getMonth()]+' '+s.getFullYear():start===today?D[t.getDay()]+' '+t.getDate()+' '+M[t.getMonth()]:'From '+s.getDate()+' '+M[s.getMonth()]+(s.getFullYear()!==t.getFullYear()?' '+s.getFullYear():'');
- document.querySelector('.wrap').className='wrap v-'+view;document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
- $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>`<button class="pill" data-a="person" data-d="${x}" aria-pressed="${x===person}">${x}</button>`).join('');
- $('cal').innerHTML=(problem?`<p class="empty" style="padding:12px 18px;margin:0;color:var(--warn)">${E(problem)}</p>`:'')+(ready?view==='month'?drawMonth():drawWeek():problem?'':'<p class="empty" style="padding:18px">Opening your week…</p>');
- $('list').innerHTML=drawJobs();
+ return`<div class="jr ${d?'done':''}"><button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k||''}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button><button class="name" data-a="open" data-i="${E(i.id)}" data-d="${k||''}"><span class="t">${E(i.title)}</span>${sub?`<small${late?' style="color:var(--warn)"':''}>${E(sub)}</small>`:''}</button><button class="who ${w||'none'}" data-a="who" data-i="${E(i.id)}" aria-label="${E(i.title)}: ${w||'nobody yet'}. Change who">${w||'Who?'}</button></div>`}
+function jobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='job'&&mine(i)&&(i.rep||!i.done)){const k=nextOf(i);g[i.first||(k&&k<=today)?'a':!k?'d':gap(today,k)<7?'b':'c'].push([i,k])}
+ for(const a of Object.values(g))a.sort((x,y)=>(x[1]||'9')<(y[1]||'9')?-1:1);
+ const all=[['Do first',g.a,'hot'],['This week',g.b,''],['Later',g.c,''],['No day yet',g.d,'']],count=all.reduce((n,x)=>n+x[1].length,0),none=`<p class="empty">${ready?'Nothing to do. Type a job in the bar at the top and it lands here.':'Opening…'}</p>`;
+ if(page==='home'){let left=6;const h=all.map(([t,a,c])=>{const s=a.slice(0,left);left-=s.length;return s.length?`<h3 class="${c}">${t}</h3>`+s.map(x=>line(...x)).join(''):''}).join('');
+  return tile('jobs','Jobs',count?`<small>${count} to do</small>`:'',`<div class="body lists">${h||none}${count>6?btn('page','jobs',`See the other ${count-6}`,'more'):''}</div>`)}
+ const dn=items.filter(i=>i.kind==='job'&&!i.rep&&i.done&&mine(i)).sort((a,b)=>String(b.done).localeCompare(String(a.done))).slice(0,15);
+ return tile('jobs','Jobs',`<small>${count} to do</small>`,`<div class="body"><div class="lists">${all.map(([t,a,c])=>a.length?`<div><h3 class="${c}">${t}</h3>${a.map(x=>line(...x)).join('')}</div>`:'').join('')||none}</div>${dn.length?`<details><summary>Done lately (${dn.length})</summary>${dn.map(i=>line(i,'')).join('')}</details>`:''}</div>`)}
+
+/* shopping */
+const place=s=>s.shop||'Any shop',rank=(l,x)=>{const n=l.indexOf(x);return n<0?99:n};
+const buy=(s,where)=>`<div class="jr ${s.needed?'':'done'}"><button class="tick" data-a="buy" data-i="${E(s.id)}" aria-pressed="${!s.needed}" aria-label="Got it: ${E(s.name)}"><i></i></button><button class="name" data-a="thing" data-i="${E(s.id)}"><span class="t">${E(s.name)}</span>${s.amount||where?`<small>${E([s.amount,where?place(s):''].filter(Boolean).join(' · '))}</small>`:''}</button></div>`;
+function shopList(){const need=shop.filter(s=>s.needed).sort((a,b)=>rank(SHOPS,a.shop)-rank(SHOPS,b.shop)||rank(SECTIONS,a.section)-rank(SECTIONS,b.section)||a.name.localeCompare(b.name)),shops=[...new Set(need.map(place))],n=x=>need.filter(s=>place(s)===x).length;
+ if(page==='home')return tile('shopping','Shopping',need.length?`<small>${need.length} to buy</small>`:'',`<div class="body lists">${need.length?`<div class="row" style="margin-bottom:4px">${btn('shop','',`All ${need.length}`)}${shops.map(x=>btn('shop',x,`${E(x)} ${n(x)}`)).join('')}</div><div class="peek">${need.slice(0,4).map(s=>buy(s,true)).join('')}${need.length>4?btn('page','shopping',`See the other ${need.length-4}`,'more'):''}</div>`:`<p class="empty">Nothing to buy.</p>${btn('page','shopping','Check the usuals','more')}`}</div>`);
+ if(at_shop&&!shops.includes(at_shop))at_shop='';
+ const got=shop.filter(s=>!s.needed&&s.bought&&Date.now()-Date.parse(s.bought)<432e5).sort((a,b)=>b.bought.localeCompare(a.bought)),usual=shop.filter(s=>s.usual&&!s.needed&&!got.includes(s)).sort((a,b)=>a.name.localeCompare(b.name));
+ return tile('shopping','Shopping',`<small>${need.length} to buy</small>`,`<div class="body">${need.length?`<div class="row" role="group" aria-label="Which shop" style="margin-bottom:18px">${btn('shop','',`All ${need.length}`,'pill',`aria-pressed="${!at_shop}"`)}${shops.map(x=>btn('shop',x,`${E(x)} ${n(x)}`,'pill',`aria-pressed="${at_shop===x}"`)).join('')}</div>`:''}
+ <div class="lists">${shops.filter(x=>!at_shop||x===at_shop).map(x=>{let last='';return`<div><h3>${E(x)}</h3>${need.filter(s=>place(s)===x).map(s=>{const h=AISLED.includes(x)&&s.section!==last?`<h4>${E(s.section||'Other')}</h4>`:'';last=s.section;return h+buy(s)}).join('')}</div>`}).join('')||'<p class="empty">Nothing to buy. Type in the bar at the top, like “milk, eggs and bread”.</p>'}</div>
+ ${got.length?`<details open><summary>Got it (${got.length})</summary><div class="lists">${got.map(s=>buy(s)).join('')}</div></details>`:''}
+ ${usual.length?`<div class="usual"><h3>The usuals</h3><p>Running low on any of these? Tap to add.</p><div class="row">${usual.map(s=>`<button class="pill" data-a="need" data-i="${E(s.id)}">+ ${E(s.name)}</button>`).join('')}</div></div>`:''}</div>`)}
+
+/* money */
+const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july));
+
+/* drawing */
+function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
+ document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
+ $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=page==='shopping'||page==='money';
+ $('note').textContent=problem;$('note').hidden=!problem;
+ $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}<div class="duo">${looking()}${money()}</div></div><div class="col">${jobs()}${shopList()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='looking'?looking():page==='goals'?goalPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
+ document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
+ $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
+ if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
+ if(plan)drawPlan();
  if(fa)for(const b of document.querySelectorAll('[data-a]'))if([b.dataset.a,b.dataset.i||'',b.dataset.d||''].join()===fa){b.focus({preventScroll:true});break}}
 function toast(msg,undo){clearTimeout(timer);$('toast').hidden=false;$('toast').firstChild.textContent=msg;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo?.()};timer=setTimeout(()=>$('toast').hidden=true,7000)}
+function go(p,quiet){page=p in PAGES?p:'home';if(!quiet)try{history.pushState(null,'',page==='home'?'#':'#'+page)}catch{}draw();hint();scrollTo(0,0)}
+addEventListener('popstate',()=>live&&go(location.hash.slice(1)||'home',true));
+
 /* the database's column names on one side, the short names used on this page on the other */
-const fromRow=r=>({id:r.id,title:r.title,kind:r.kind,who:r.who,date:r.on_date||'',time:(r.start_time||'').slice(0,5),end:(r.end_time||'').slice(0,5),rep:r.repeats,first:r.do_first,notes:r.notes,done:r.done_at||false,doneOn:r.done_on||[],skips:r.skips||[],said:r.said});
-const toRow=i=>({id:i.id,title:i.title.slice(0,200),kind:i.kind,who:who(i.who),on_date:i.date||null,start_time:i.date&&i.time?i.time:null,end_time:i.date&&i.time&&i.end?i.end:null,repeats:i.date&&i.rep||'',do_first:!!i.first,notes:i.notes||'',done_at:i.done||null,done_on:i.doneOn||[],skips:i.skips||[],said:i.said||null});
+const fromRow=r=>({id:r.id,title:r.title,kind:r.kind,who:r.who,date:r.on_date||'',time:(r.start_time||'').slice(0,5),end:(r.end_time||'').slice(0,5),rep:r.repeats,first:r.do_first,notes:r.notes,done:r.done_at||false,doneOn:r.done_on||[],skips:r.skips||[],said:r.said,big:!!r.big,until:r.until||'',part:r.part_of||''});
+const toRow=i=>({id:i.id,title:i.title.slice(0,200),kind:i.kind,who:who(i.who),on_date:i.date||null,start_time:i.date&&i.time?i.time:null,end_time:i.date&&i.time&&i.end?i.end:null,repeats:i.date&&i.rep||'',do_first:!!i.first,notes:i.notes||'',done_at:i.done||null,done_on:i.doneOn||[],skips:i.skips||[],said:i.said||null,big:i.kind==='event'&&!!i.big,until:i.date&&!i.rep&&i.until>i.date?i.until:null,part_of:i.kind==='job'&&i.part||null});
+const fromShop=r=>({id:r.id,name:r.name,amount:r.amount,shop:r.shop,section:r.section,usual:r.usual,needed:r.needed,bought:r.bought_at||''});
+const toShop=s=>({id:s.id,name:s.name,amount:(s.amount||'').slice(0,40),shop:s.shop||'',section:s.section||'',usual:!!s.usual,needed:!!s.needed,bought_at:s.bought||null});
 let busy=0,again;
-const put=i=>{items=items.some(x=>x.id===i.id)?items.map(x=>x.id===i.id?i:x):[...items,i];draw()};
-async function save(i,msg,back){put(i);busy++;const{error}=await sb.from('items').upsert(toRow(i));busy--;if(error){toast('That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
+const put=(list,i)=>list.some(x=>x.id===i.id)?list.map(x=>x.id===i.id?i:x):[...list,i];
+async function save(i,msg,back){items=put(items,i);draw();busy++;const{error}=await sb.from('items').upsert(toRow(i));busy--;if(error){toast('That didn’t save. Please try again.');load();return false}if(i.kind==='event')soon(2500);if(msg)toast(msg,back);return true}
 async function remove(i){items=items.filter(x=>x.id!==i.id);draw();busy++;const{error}=await sb.from('items').delete().eq('id',i.id);busy--;if(error){toast('That didn’t delete. Please try again.');return load()}toast('Deleted “'+i.title+'”',()=>save(i))}
+async function saveShop(list,msg,back){for(const s of list)shop=put(shop,s);draw();busy++;const{error}=await sb.from('shopping').upsert(list.map(toShop));busy--;if(error){toast(error.code==='23505'?'That’s already on the list.':'That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
+async function dropShop(ids){shop=shop.filter(s=>!ids.includes(s.id));draw();busy++;const{error}=await sb.from('shopping').delete().in('id',ids);busy--;if(error){toast('That didn’t delete. Please try again.');load();return false}return true}
+/* add things to buy, reusing anything we've bought before so its shop is remembered */
+function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const old=shop.find(s=>same(s.name)===same(t.name));if(out.some(o=>same(o.name)===same(t.name)))continue;if(old){was.push(old);out.push({...old,needed:true,amount:t.amount||(old.needed?old.amount:'')})}else{const n={...t,id:crypto.randomUUID(),usual:false,needed:true,bought:''};fresh.push(n.id);out.push(n)}}
+ const names=out.map(o=>o.name).join(', ');return saveShop(out,'On the shopping list: '+names,async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)})}
 /* read everything still open, plus jobs finished in the last 90 days */
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString(),all=[];
- for(let n=0;;n+=1000){const{data,error}=await sb.from('items').select('*').or('done_at.is.null,done_at.gte.'+since).order('id').range(n,n+999);
-  if(error){problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
-  all.push(...data);if(data.length<1000)break}
- if(busy){again=setTimeout(load,400);return}items=all.map(fromRow);ready=true;problem='';draw()}
-const soon=()=>{clearTimeout(again);again=setTimeout(load,200)};
+async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t;
+ try{[a,b,c,m,o,t]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount'))])}
+ catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
+const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const get=id=>items.find(i=>i.id===id);
-function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':'Add to '+nice(i.date,today);for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('fl').hidden=i.kind!=='job';$('dlg').showModal();if(!i.id)$('e-title').focus()}
-const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e-who').value,date:$('e-date').value,rep:$('e-date').value?$('e-rep').value:'',time:$('e-date').value?$('e-time').value:'',end:$('e-date').value&&$('e-time').value?$('e-end').value:'',first:$('e-kind').value==='job'&&$('e-first').checked,notes:$('e-notes').value.trim()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-v]');if(!b)return;const{a,i:id,d,v}=b.dataset;
- if(v){view=v;if(v!=='month')start=start<today||v==='jobs'?today:start;keep();return draw()}
+
+/* taps */
+function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':i.date?'Add to '+nice(i.date,today):'Add something big';for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes,until:i.until}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('e-big').checked=!!i.big;$('e-part').innerHTML='<option value="">Nothing in particular</option>'+[...bigs().map(x=>[x[0].id,x[0].title]),...goals.filter(g=>g.kind==='jobs').map(g=>[g.id,g.name])].map(([v,t])=>`<option value="${E(v)}">${E(t)}</option>`).join('');$('e-part').value=i.part||'';kindOf();$('dayd').close();$('pland').close();$('dlg').showModal();if(!i.id)$('e-title').focus()}
+const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e-who').value,date:$('e-date').value,rep:$('e-date').value?$('e-rep').value:'',time:$('e-date').value?$('e-time').value:'',end:$('e-date').value&&$('e-time').value?$('e-end').value:'',first:$('e-kind').value==='job'&&$('e-first').checked,notes:$('e-notes').value.trim(),until:$('e-date').value?$('e-until').value:'',big:$('e-kind').value==='event'&&$('e-big').checked,part:$('e-kind').value==='job'?$('e-part').value:''});
+const kindOf=()=>{const j=$('e-kind').value==='job';$('fl').hidden=$('pl').hidden=!j;$('bl').hidden=$('ul').hidden=j};
+const choose=(el,list,v,blank)=>{el.innerHTML=[`<option value="">${blank}</option>`,...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i:id,d}=b.dataset;
+ if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
+ if(a==='targets'){for(const g of GROUPS)$('t-'+g).value=targets[g]||'';return $('targd').showModal()}
+ if(a==='hide'){hide=!hide;keep();return draw()}
+ if(a==='july'){july=!!d;keep();return draw()}
+ if(a==='mode'){mode=d;if(mode==='week'&&start.slice(0,7)===today.slice(0,7))start=today;keep();return draw()}
+ if(a==='shift')return shift(+d);
  if(a==='person'){person=d;keep();return draw()}
- if(a==='go'){start=d;view='week';keep();return draw()}
- if(a==='new')return openEd({title:'',kind:'job',date:d});
+ if(a==='day'){shown=d;$('d-h').textContent=full(d);draw();return $('dayd').showModal()}
+ if(a==='shop'){at_shop=d;return page==='shopping'?draw():go('shopping')}
+ if(a==='newbig')return openEd({title:'',kind:'event',big:true,date:''});
+ if(a==='plan'){plan=id;drawPlan();if(!$('pland').open)$('pland').showModal();return}
+ if(a==='goal')return openGoal(goals.find(g=>g.id===id));
+ if(a==='step'){const g=goals.find(x=>x.id===id);return g.kind==='$'?openGoal(g,true):saveGoal({...g,have:g.have+1},'Nice one: '+g.name,()=>saveGoal(g))}
+ const s=shop.find(x=>x.id===id);
+ if(a==='buy'&&s)return saveShop([{...s,needed:!s.needed,bought:s.needed?new Date().toISOString():'',amount:s.amount}],s.needed?'Got it: '+s.name:'',s.needed?()=>saveShop([s]):null);
+ if(a==='need'&&s)return saveShop([{...s,needed:true,amount:'',bought:''}]);
+ if(a==='thing'&&s){editing=s;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;return $('shd').showModal()}
  const it=get(id);if(!it)return;
  if(a==='open')openEd(it,d);
  if(a==='who'){const o=['',...P];save({...it,who:o[(o.indexOf(who(it.who))+1)%4]})}
  if(a==='tick'){const was=isDone(it,d),n=it.rep?{...it,doneOn:was?it.doneOn.filter(x=>x!==d):[...(it.doneOn||[]),d].slice(-60)}:{...it,done:was?false:new Date().toISOString()};save(n,was?'':'Done: '+it.title,was?null:()=>save(it))}});
-$('e-kind').onchange=()=>$('fl').hidden=$('e-kind').value!=='job';$('cancel').onclick=()=>$('dlg').close();
+/* one big thing, or one goal, and its jobs */
+function drawPlan(){const i=get(plan),g=goals.find(x=>x.id===plan),x=i||g;if(!x){plan='';return $('pland').close()}const k=i?.date?nextOf(i)||i.date:'';
+ $('p-h').textContent=i?i.title:g.name;$('p-when').textContent=i?(k?[sleeps(k).join(' ').trim(),span(i,k)].join(' · '):'No date yet'):prog(g).text;$('p-notes').textContent=x.notes||'';
+ $('p-jobs').innerHTML=parts(plan).sort((a,b)=>!!a.done-!!b.done||((a.date||'9')<(b.date||'9')?-1:1)).map(j=>line(j,j.done?'':j.date)).join('')||'<p class="empty">No jobs yet. What needs doing before then?</p>'}
+$('pland').onclose=()=>{plan=''};$('p-close').onclick=()=>$('pland').close();$('p-edit').onclick=()=>{const i=get(plan),g=goals.find(x=>x.id===plan);if(i)openEd(i,'');else{$('pland').close();openGoal(g)}};
+$('p-add').onsubmit=e=>{e.preventDefault();const v=$('p-new').value.trim();if(!v)return;const n={...read(v,today),kind:'job',part:plan,said:v,id:crypto.randomUUID(),done:false};$('p-new').value='';save(n,'Added: '+n.title,()=>remove(n))};
+
+/* changing goals */
+const linkGoals=()=>{if(!fin)return;fin.target=targets;fin.goals=goals.filter(g=>g.kind==='$').map(g=>({name:g.name,saved:g.have,goal:g.want}))};
+async function saveGoal(g,msg,back){goals=put(goals,g);linkGoals();draw();busy++;const{error}=await sb.from('goals').upsert(g);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
+const goalKind=()=>{$('g-nums').hidden=$('g-kind').value==='jobs';$('g-want').required=$('g-kind').value!=='jobs'};
+function openGoal(g,money){editing=g||{};$('g-h').textContent=g?'Change this goal':'Add a goal';for(const[f,v]of Object.entries({name:g?.name,kind:g?.kind||'n',who:who(g?.who),have:g?.have??0,want:g?.want||'',by:g?.by,notes:g?.notes}))$('g-'+f).value=v??'';$('g-del').hidden=!g;goalKind();$('goald').showModal();if(money){$('g-have').focus();$('g-have').select()}}
+$('t-cancel').onclick=()=>$('targd').close();
+$('tf').onsubmit=async e=>{e.preventDefault();const set=GROUPS.map(id=>({id,amount:+$('t-'+id).value||0})),keep_=set.filter(x=>x.amount>0),gone=set.filter(x=>!x.amount).map(x=>x.id);busy++;
+ const got=[keep_.length&&await sb.from('money_targets').upsert(keep_),gone.length&&await sb.from('money_targets').delete().in('id',gone)];busy--;if(got.some(x=>x&&x.error)){toast('That didn’t save. Please try again.');return load()}
+ targets=Object.fromEntries(keep_.map(x=>[x.id,x.amount]));linkGoals();$('targd').close();draw();toast('Targets saved')};
+$('g-kind').onchange=goalKind;$('g-cancel').onclick=()=>$('goald').close();
+$('g-del').onclick=async()=>{const g=editing;$('goald').close();goals=goals.filter(x=>x.id!==g.id);linkGoals();draw();busy++;const{error}=await sb.from('goals').delete().eq('id',g.id);busy--;if(error){toast('That didn’t delete. Please try again.');return load()}toast('Deleted “'+g.name+'”',()=>saveGoal(g))};
+$('gf').onsubmit=async e=>{e.preventDefault();const old=editing.id?editing:null,n={id:old?.id||crypto.randomUUID(),name:$('g-name').value.trim(),kind:$('g-kind').value,who:$('g-who').value,have:+$('g-have').value||0,want:+$('g-want').value||0,by:$('g-by').value||null,notes:$('g-notes').value.trim()};if(n.name&&await saveGoal(n,old?'Saved':'Added “'+n.name+'”',old?()=>saveGoal(old):null))$('goald').close()};
+$('d-close').onclick=()=>$('dayd').close();$('dayd').onclose=()=>{shown=null};$('d-add').onclick=()=>openEd({title:'',kind:'job',date:shown});
+$('e-kind').onchange=kindOf;$('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();remove(editing)};
 $('skip').onclick=()=>{const i=editing;$('dlg').close();save({...i,skips:[...(i.skips||[]),occ]},'Skipped '+nice(occ,today),()=>save(i))};
-$('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;const old=editing.id?get(editing.id)||editing:null,n=old?{...old,...v}:{...v,id:crypto.randomUUID(),done:false,added:new Date().toISOString()};if(await save(n,old?'Saved':'Added “'+n.title+'”',()=>old?save(old):remove(n)))$('dlg').close()};
+$('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;const old=editing.id?get(editing.id)||editing:null,n=old?{...old,...v}:{...v,id:crypto.randomUUID(),done:false};if(await save(n,old?'Saved':'Added “'+n.title+'”',()=>old?save(old):remove(n)))$('dlg').close()};
+$('s-cancel').onclick=()=>$('shd').close();
+$('s-del').onclick=async()=>{const s=editing;$('shd').close();if(await dropShop([s.id]))toast('Deleted “'+s.name+'”',()=>saveShop([s]))};
+$('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
+
+/* the bar at the top */
 const said=o=>[o.kind==='job'?'Job':'Event',o.date?nice(o.date,today)+(o.rep?', then every '+(o.rep==='14'?'fortnight':'week'):''):'no day yet',o.time?clock(o.time)+(o.end?' to '+clock(o.end):''):'',o.who||(o.kind==='job'?'nobody yet':''),o.first?'do first':''].filter(Boolean).join(' · ');
-const hint=()=>{const v=$('q').value.trim();if(!v)$('read').textContent='Try “Bridget to book the dentist next Tuesday” or “Swimming every Friday at 4pm”';else{const o=read(v,today);$('read').innerHTML=`<b>${E(o.title)}</b> · ${E(said(o))}`}};
+const heard=v=>page==='shopping'?shopping(v)||things(v):shopping(v);
+const known=t=>shop.find(s=>same(s.name)===same(t.name))||t;
+function hint(){const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
+ const l=heard(v);if(l){$('read').innerHTML='Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', ');return}const o=read(v,today);$('read').innerHTML=`<b>${E(o.title)}</b> · ${E(said(o))}`}
 $('q').oninput=hint;
-$('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const n={...read(v,today),said:v,id:crypto.randomUUID(),done:false,added:new Date().toISOString()};if(await save(n,'Added: '+said(n),()=>remove(n))){$('q').value='';hint();if(person!=='Everyone'&&!mine(n)){person='Everyone';keep();draw()}}};
-const shift=n=>{if(view==='month'){const d=day(start.slice(0,8)+'01');d.setMonth(d.getMonth()+n);start=key(d)}else start=plus(start,7*n);draw()};
-$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('now').onclick=()=>{start=today;draw()};
-setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;today=n;draw();hint()}},30000);
+$('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const l=heard(v);if(l){if(l.length&&await addShop(l)){$('q').value='';hint()}return}
+ const n={...read(v,today),said:v,id:crypto.randomUUID(),done:false};if(await save(n,'Added: '+said(n),()=>remove(n))){$('q').value='';hint();if(person!=='Everyone'&&!mine(n)){person='Everyone';keep();draw()}}};
+const shift=n=>{if(!n)start=today;else if(mode==='month'){const d=day(start.slice(0,8)+'01');d.setMonth(d.getMonth()+n);start=key(d)}else start=plus(start,7*n);draw()};
+setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;today=n;if(live){draw();hint()}}},30000);
+
 /* signing in and out */
 let channel;
-function show(on){$('login').hidden=on;document.querySelector('.wrap').hidden=!on}
-function open(){if(live)return;live=true;show(true);hint();draw();load();
- channel=sb.channel('week').on('postgres_changes',{event:'*',schema:'public',table:'items'},soon).subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('list').innerHTML=$('cal').innerHTML='';show(false)}
+function show(on){$('login').hidden=on;$('app').hidden=!on}
+function open(){if(live)return;live=true;page=location.hash.slice(1) in PAGES?location.hash.slice(1)||'home':'home';show(true);hint();draw();load();
+ channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
 /* phones pause pages in the background, so catch up on return */
 for(const[t,ev]of[[document,'visibilitychange'],[window,'online'],[window,'pageshow']])t.addEventListener(ev,()=>{if(live&&!document.hidden)soon()});
 setInterval(()=>{if(live&&!document.hidden)soon()},300000);
+
 /* suggestions for the app */
 const STAGE={new:'New',doing:'Being worked on',done:'Done',no:'Not doing'};
 async function ideas(){const{data,error}=await sb.from('ideas').select('id,idea,status').order('created_at',{ascending:false}).limit(30);$('i-list').innerHTML=error?'<li>Couldn’t load earlier suggestions.</li>':data.map(x=>`<li>${E(x.idea)}<small>${STAGE[x.status]||''}</small></li>`).join('')}

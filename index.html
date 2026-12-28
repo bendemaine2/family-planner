@@ -9,7 +9,7 @@
 <title>Our week</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--warn:light-dark(#a23b12,#ffab85)}
+:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--less:light-dark(#007fa0,#1f9fb5);--more:light-dark(#b06a00,#c98525);--mute:light-dark(#93a39b,#7f9389);--warn:light-dark(#a23b12,#ffab85)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -18,40 +18,45 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;ba
 :focus-visible{outline:3px solid var(--ben);outline-offset:2px}[hidden]{display:none!important}
 .pill{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);background:var(--card);font-weight:600;text-align:center}
 .pill[aria-pressed=true],.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.empty{color:var(--soft);margin:10px 0}
+/* two or three choices joined together */
+.seg{display:inline-flex;border-radius:24px;background:var(--event);padding:3px}
+.seg button{min-height:44px;padding:0 18px;border-radius:22px;font-weight:600;color:var(--soft)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0003}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>
-.wrap{max-width:1880px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:16px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
-h1{font-size:clamp(30px,3.4vw,52px)}
-.row{display:flex;flex-wrap:wrap;gap:8px}
+
+/* signing in */
+#login{min-height:100dvh;display:grid;place-items:center;padding:24px}#login form{width:min(380px,100%);display:grid;gap:14px}
+#login label{display:grid;gap:4px;font-weight:600}#login input{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:8px 14px;font-size:17px;font-weight:400}
+#login .pill{min-height:50px;margin-top:4px}#bad{color:var(--warn);margin:0;min-height:22px}
+
+/* the top of every page */
+#app{container:app/inline-size}
+.wrap{max-width:1880px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}
+h1{font-size:clamp(28px,7cqw,52px)}
+header .lead{display:flex;align-items:center;gap:14px}
 #add{display:flex;gap:8px;background:light-dark(#15241d,#24372d);border-radius:30px;padding:8px}
 #q{flex:1;border:0;background:none;color:#fff;font-size:18px;padding:0 14px;min-height:44px;outline:0}#q::placeholder{color:#b9ccc2}
-#add:focus-within{outline:3px solid var(--ben);outline-offset:2px}
-#add button{background:#fff;color:#15241d;border:0}
-#read{margin:-6px 0 0 22px;min-height:22px;color:var(--soft)}#read b{color:var(--ink)}
-</style>
-<style>
-#login{min-height:100dvh;display:grid;place-items:center;padding:24px}#login form{width:min(380px,100%);display:grid;gap:14px}
-#login label,#idea label{display:grid;gap:4px;font-weight:600}#login input{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:8px 14px;font-size:17px;font-weight:400}
-#login .pill{min-height:50px;margin-top:4px}#bad{color:var(--warn);margin:0;min-height:22px}
-footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
-#idea ul{list-style:none;margin:16px 0 0;padding:0}#idea li{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}#idea li small{display:block;color:var(--soft)}
-</style>
-<section id="login" hidden><form id="in"><h1>Our week</h1>
-<label>Email<input id="mail" type="email" autocomplete="username" required></label>
-<label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
-<button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
-<div class="wrap" hidden>
-<header><h1 id="date">Our week</h1>
-<div class="row" id="people" role="group" aria-label="Show"></div></header>
-<div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything" placeholder="Add anything, in your own words"><button class="pill">Add</button></form>
-<p id="read" aria-live="polite" style="margin-top:8px"></p></div>
-<style>
-.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.board{display:grid;gap:16px}
-#cal{background:var(--card);border-radius:18px;overflow:hidden;align-self:start}
-.day{border-bottom:1px solid var(--line);display:grid;grid-template-columns:76px 1fr}
+#add:focus-within{outline:3px solid var(--ben);outline-offset:2px}#add button{background:#fff;color:#15241d;border:0}
+#read{margin:8px 0 0 22px;min-height:22px;color:var(--soft)}#read b{color:var(--ink)}
+#note{margin:0;color:var(--warn);font-weight:600}
+footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}footer p{margin:0;color:var(--soft)}
+
+/* tiles */
+.duo{display:grid;gap:14px}
+#main{display:grid;gap:14px;align-items:start}.col{display:grid;gap:14px;align-content:start}
+.tile{background:var(--card);border-radius:18px;overflow:hidden}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px}
+.top h2{font-size:28px}.top h2 button{display:flex;align-items:center;gap:10px;min-height:44px;font:inherit}
+.top svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.top small{font-size:16px;color:var(--soft);font-weight:500}
+.body{padding:0 16px 14px}
+.nav{display:flex;gap:4px;align-items:center}.nav button{min-height:44px;min-width:44px;border-radius:22px;text-align:center;font-weight:600;padding:0 10px}.nav button:hover{background:var(--event)}
+.more{min-height:44px;font-weight:600;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+
+/* calendar */
+.week{border-top:1px solid var(--line)}
+.day{border-bottom:1px solid var(--line);display:grid;grid-template-columns:76px 1fr}.day:last-child{border-bottom:0}
 .day>button{padding:14px 12px;display:flex;flex-direction:column;gap:2px;font-weight:600}.num{font-size:32px}
 .day.now>button{background:var(--today);color:#fff}
 .things{padding:10px;display:grid;gap:8px;align-content:start}
@@ -59,57 +64,138 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
 .it.job{background:none;box-shadow:inset 0 0 0 2px var(--c,var(--line))}
 .it>button:last-child{flex:1;padding:9px 10px;overflow-wrap:anywhere;min-height:44px}
 .it small{display:block;font-size:14px;color:var(--soft)}.it small b{color:var(--c)}
-.tick{flex:none;width:44px;display:grid;place-items:center}
+.tick{flex:none;width:44px;min-height:44px;display:grid;place-items:center}
 .tick i{width:24px;height:24px;border-radius:7px;border:2.5px solid var(--ink);display:grid;place-items:center}
 .done .tick i{background:var(--ink)}.done .tick i::after{content:"";width:5px;height:11px;border:solid var(--bg);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .done{opacity:.6}.done .t{text-decoration:line-through}
 .Ben{--c:var(--ben)}.Bridget{--c:var(--bridget)}.Both{--c:var(--both)}
-#jobs{background:var(--card);border-radius:18px;padding:18px 16px;align-self:start}
-#jobs h2{font-size:28px}#jobs h3{font:700 16px Figtree,sans-serif;color:var(--soft);margin:16px 0 2px}#jobs h3.hot{color:var(--warn)}
-.jr{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:52px}
-.jr .name{flex:1;padding:8px 4px;font-size:17px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}.jr small{display:block;color:var(--soft);font-size:14px;font-weight:400}
-.who{flex:none;min-width:78px;min-height:44px;border-radius:22px;text-align:center;font-weight:700;font-size:15px;padding:0 10px;background:var(--c);color:var(--on)}
-.who.none{background:none;border:2px dashed var(--soft);color:var(--ink)}
-.empty{color:var(--soft);margin:10px 0}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .month span{padding:8px 4px;text-align:center;font-weight:600;color:var(--soft);font-size:14px}
-.month button{min-height:64px;padding:6px;border-top:1px solid var(--line);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;gap:3px;align-items:stretch;font-size:13px}
-.month button>b{font-size:17px}.month .out{opacity:.45}.month .now b{background:var(--today);color:#fff;border-radius:8px;align-self:start;padding:0 7px}
+.month button{min-height:58px;padding:5px;border-top:1px solid var(--line);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;gap:3px;align-items:stretch;font-size:14px}.month button:nth-child(7n+1){border-inline-start:0}
+.month b{font-size:17px;align-self:start;padding:0 5px}.month .out{opacity:.45}.month .now b{background:var(--today);color:#fff;border-radius:8px}
 .month em{font-style:normal;background:var(--event);border-radius:5px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.month em.job{background:none;box-shadow:inset 0 0 0 1.5px var(--c,var(--soft))}
-@media(max-width:1099px){.v-jobs #cal,.v-week #jobs,.v-month #jobs{display:none}.v-jobs .nav{display:none}}
-@media(max-width:600px){.month em{height:6px;padding:0;font-size:0;background:var(--today)}}
-@media(min-width:1100px){.wrap{padding:calc(28px + env(safe-area-inset-top)) 28px 90px}.only{display:none}.board{grid-template-columns:minmax(0,1fr) 340px}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:min(62vh,680px)}
-.day{display:flex;flex-direction:column;border-bottom:0;border-inline-end:1px solid var(--line)}.day:last-child{border:0}.day>button{padding:14px 12px 12px}.num{font-size:40px}.things{padding:10px 8px}
-.month button{min-height:104px}.tick{width:36px}.it.job>button:last-child{padding-inline-start:2px}}
-@media(min-width:1500px){.board{grid-template-columns:minmax(0,1fr) 440px}.it{font-size:18px}.jr .name{font-size:20px}}
-</style>
-<div class="bar"><div class="row" role="group" aria-label="View"><button class="pill" data-v="week">Week</button><button class="pill" data-v="month">Month</button><button class="pill only" data-v="jobs">Jobs</button></div>
-<div class="row nav"><button class="pill" id="prev" aria-label="Earlier">Back</button><button class="pill" id="now">Today</button><button class="pill" id="next" aria-label="Later">Next</button></div></div>
-<main class="board" id="board"><section id="cal" aria-label="Calendar"><p class="empty" style="padding:18px">Opening your week…</p></section><section id="jobs" aria-label="Jobs"><h2>Jobs</h2><div id="list"></div></section></main>
-<footer><button class="pill" id="suggest">Suggest a change</button><button class="pill" id="out">Sign out</button></footer>
-</div>
-<style>
+.soon{list-style:none;margin:0;padding:0;display:grid;gap:4px 24px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.soon button{min-height:44px;width:100%;padding:6px 0;font-weight:600;font-size:17px;line-height:1.25}.soon small{display:block;color:var(--soft);font-size:15px;font-weight:400}
+
+/* jobs and shopping */
+.lists h3{font:700 16px Figtree,sans-serif;color:var(--soft);margin:14px 0 2px}.lists h3:first-child{margin-top:0}.lists h3.hot{color:var(--warn)}
+.jr{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:52px}
+.jr .name{flex:1;padding:8px 4px;min-height:44px;font-size:17px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}.jr small{display:block;color:var(--soft);font-size:14px;font-weight:400}
+.who{flex:none;min-width:78px;min-height:44px;border-radius:22px;text-align:center;font-weight:700;font-size:15px;padding:0 10px;background:var(--c);color:var(--on)}
+.who.none{background:none;border:2px dashed var(--soft);color:var(--ink)}
+.full .lists{display:grid;gap:14px 40px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.full .lists h3{margin:0 0 4px;font:700 24px/1.1 "Bricolage Grotesque",Figtree,sans-serif;color:var(--ink)}.full .lists h3.hot{color:var(--warn)}
+.full .lists h4{margin:12px 0 0;font-size:15px;color:var(--soft)}.full .body{padding-top:4px}
+.full .lists h3 small{font:500 16px Figtree,sans-serif;color:var(--soft)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
+.usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
+
+@container app (max-width:999px){.p-home .col,.p-home .duo{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs]{order:2}.p-home [aria-label=Shopping]{order:3}.p-home [aria-label=Money]{order:5}.p-home .week .day:nth-child(n+4){display:none}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (min-width:1000px){
+ .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col,.duo{gap:18px}.duo{grid-template-columns:1fr 1fr}
+ .p-home #main{grid-template-columns:minmax(0,1fr) clamp(350px,29cqw,500px);align-items:stretch}
+ .p-home .col:first-child{grid-template-rows:1fr auto}.p-home .col:first-child .tile:first-child{display:flex;flex-direction:column}.p-home .week,.p-home .month{flex:1}.p-home .month{grid-template-rows:auto;grid-auto-rows:1fr}
+ .p-home .col:last-child{grid-template-rows:1fr auto}.p-home .peek{display:none}
+ .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:430px}.full .week{min-height:620px}
+ .day{display:flex;flex-direction:column;border-bottom:0;border-inline-end:1px solid var(--line)}.day:last-child{border:0}.day>button{padding:14px 12px 12px}.num{font-size:40px}.things{padding:10px 8px}
+ .month button{min-height:84px}.full .month button{min-height:112px}.tick{width:38px}.it.job>button:last-child{padding-inline-start:2px}}
+@container app (min-width:1500px){.it,.month em{font-size:17px}.jr .name{font-size:19px}.week{min-height:560px}.month button{min-height:104px}}
+
+/* money */
+.glance,.figs{margin:0;display:grid;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.glance dt,.figs dt{color:var(--soft)}.glance dd,.figs dd{margin:0}.glance .num,.figs .num{font-size:30px;margin:3px 0 4px}.glance dd:last-child,.figs dd:last-child{color:var(--soft)}
+.money b{color:var(--ink)}.say{font:700 clamp(24px,3cqw,34px)/1.12 "Bricolage Grotesque",Figtree,sans-serif;margin:4px 0 6px;max-width:24em;text-wrap:balance}.why{font-size:18px;margin:0 0 20px;color:var(--soft)}
+.figs{border-block:1px solid var(--line);padding:16px 0}
+.two{display:grid;gap:28px 48px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));margin-top:24px}.two h3{font-size:22px;margin-bottom:4px}.sub{margin:0 0 12px;color:var(--soft)}
+.key{display:flex;gap:18px;margin:0 0 6px;color:var(--soft)}.key span::before,.tip span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle;background:currentColor}.key .k1::before,.tip .k1::before{background:var(--less)}.key .k2::before,.tip .k2::before{background:var(--mute)}
+.plot{position:relative;touch-action:pan-y}.plot svg{display:block;overflow:visible}.plot text{fill:var(--soft);font-size:13px}.plot .f1,.plot circle{fill:var(--less)}.plot .f2{fill:var(--mute)}.plot .ln{fill:none;stroke:var(--less);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.plot circle{stroke:var(--card);stroke-width:2}.gr{stroke:var(--line)}.hair{stroke:var(--soft)}
+.tip{position:absolute;top:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;display:grid;gap:2px;white-space:nowrap;pointer-events:none}.tip b{color:inherit}
+.lm,.lines{list-style:none;margin:0;padding:0}.lm li{display:grid;grid-template-columns:minmax(90px,8.5em) 1fr 7em;gap:10px;align-items:center;min-height:38px}.lm b{text-align:end;white-space:nowrap}
+.dv{display:grid;grid-template-columns:1fr 1fr}.half{display:flex;height:18px}.half.l{justify-content:flex-end;border-inline-end:1px solid var(--soft)}
+.b-less{background:var(--less)}.b-more{background:var(--more)}.half i{height:18px}.half.l i{border-radius:4px 0 0 4px}.half.r i{border-radius:0 4px 4px 0}
+.lines li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);min-height:46px;padding:4px 0}.lines small{display:block;color:var(--soft);font-size:14px}.lines+.sub{margin-top:10px}
+.tg summary{display:grid;gap:6px;margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--line);list-style:none}.tg summary::-webkit-details-marker{display:none}.tg summary>span:first-child,.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}.tg small{color:var(--soft);font-weight:400;font-size:15px}.tg .lines{padding:0 0 10px 14px}
+.tr{position:relative;display:block;height:14px;border-radius:7px;background:var(--event)}.tr i{display:block;height:14px;border-radius:7px}.tr u{position:absolute;top:-4px;width:2px;height:22px;background:var(--ink)}.goal{padding:10px 0 14px;display:grid;gap:8px}
+.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.tbl th,.tbl td{text-align:end;padding:8px 6px;border-bottom:1px solid var(--line)}.tbl th:first-child,.tbl td:first-child{text-align:start}.tbl .g th{padding-top:18px;font-size:18px}
+.more{white-space:nowrap}
+@container app (max-width:599px){.lm li{grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0}.lm .dv{grid-row:2;grid-column:1/-1}}
+
+/* looking forward and goals */
+.b-go{background:var(--today)}.hd{font-size:22px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd+.sub{margin-top:-6px}
+.cd{display:grid;justify-items:center;align-content:center;flex:none;width:76px;min-height:66px;border-radius:14px;background:var(--today);color:#fff;font-size:14px;font-weight:600;line-height:1.1}.cd .num{font-size:30px}
+.count{list-style:none;margin:0;padding:0;display:grid;gap:10px}.count button{display:flex;align-items:center;gap:14px;width:100%;font-weight:600;font-size:17px;line-height:1.25}.count small{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.bc{display:flex;gap:16px;width:100%;padding:14px;border-radius:16px;background:var(--bg);align-items:flex-start}.bt{flex:1;display:grid;gap:6px}.bn{font:700 20px/1.15 "Bricolage Grotesque",Figtree,sans-serif}.bd{color:var(--soft);margin:0}
+.hero{padding:22px;gap:24px;align-items:center;background:var(--today);color:#fff}.hero .bd{color:#e3efe8}.hero .bn{font-size:clamp(26px,3.4cqw,40px)}.hero .cd{width:130px;min-height:116px;background:#fff;color:#15241d;font-size:18px}.hero .cd .num{font-size:60px}.hero .tr{background:#ffffff40;max-width:420px}.hero .b-go{background:#fff}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
+.year{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin:18px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden}.year div{padding:8px 6px 10px;border-inline-end:1px solid var(--line);min-height:84px;display:grid;gap:5px;align-content:start}.year div:last-child{border:0}.year button{background:var(--today);color:#fff;border-radius:6px;padding:4px 6px;font-size:14px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+.it.big,.month em.big{background:var(--today);color:#fff}.it.big small,.it.big small b{color:#e3efe8}
+.gc{background:var(--bg);border-radius:16px;padding:16px;display:grid;gap:8px;align-content:start}.gc .gt{display:grid;gap:4px;min-height:44px}.gp{margin:0}.gp.num{font-size:26px}.gc>.pill{justify-self:start;margin-top:4px}
+.strip{display:grid;gap:10px;padding:12px 16px 14px;grid-column:1/-1}.strip h2{font-size:26px}.strip h2 button{display:flex;align-items:center;gap:10px;min-height:44px}.strip h2 svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.strip ul{list-style:none;margin:0;padding:0;display:grid;gap:12px 24px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.strip li button{display:grid;gap:6px;width:100%}.gn{font-weight:600;line-height:1.2}.strip small{color:var(--soft);font-size:15px}.strip .tr,.strip .tr i{height:10px}
+#p-when{margin:-6px 0 8px;font-weight:600;color:var(--soft)}#p-notes{margin:0 0 8px;color:var(--soft)}#p-add{margin-top:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Looking forward"]{order:4}}
+@container app (max-width:599px){.hero{flex-direction:column;align-items:flex-start;gap:16px}}
+@container app (min-width:1000px){.strip{grid-template-columns:auto 1fr;align-items:center;gap:32px}}
+
+/* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#000a}dialog h2{font-size:26px;margin-bottom:12px}
 dialog form{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog label{display:grid;gap:4px;font-weight:600;font-size:15px}.w{grid-column:1/-1}
 dialog input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px;font-weight:400}
 label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}.ck input{width:24px;height:24px;accent-color:var(--today)}
+#d-list{display:grid;gap:8px;margin-bottom:16px}
+#idea ul{list-style:none;margin:16px 0 0;padding:0}#idea li{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}#idea li small{display:block;color:var(--soft)}
 #toast{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:5}#toast button{min-height:44px;padding:0 14px;font-weight:700;text-decoration:underline}
-</style>
+</style></head><body>
+<section id="login" hidden><form id="in"><h1>Our week</h1>
+<label>Email<input id="mail" type="email" autocomplete="username" required></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
+<button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
+<div id="app" hidden><div class="wrap">
+<header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div><div class="seg" id="people" role="group" aria-label="Whose"></div></header>
+<div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button class="pill">Add</button></form><p id="read" aria-live="polite"></p></div>
+<p id="note" role="status" hidden></p>
+<main id="main"></main>
+<footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><button class="pill" id="out">Sign out</button></footer>
+</div></div>
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
 <label>Kind<select id="e-kind"><option value="job">Job, with a tick box</option><option value="event">Event</option></select></label>
 <label>Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
 <label>Day<input id="e-date" type="date"></label><label>Repeats<select id="e-rep"><option value="">Never</option><option value="7">Every week</option><option value="14">Every fortnight</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
 <label>Starts<input id="e-time" type="time"></label><label>Ends<input id="e-end" type="time"></label>
+<label class="w" id="ul">Last day, if it’s more than one<input id="e-until" type="date"></label>
+<label class="w ck" id="bl"><input id="e-big" type="checkbox">Something to look forward to</label>
+<label class="w" id="pl">Part of<select id="e-part"></select></label>
 <label class="w ck" id="fl"><input id="e-first" type="checkbox">Do this first</label>
 <label class="w">Notes<textarea id="e-notes" rows="2" maxlength="2000"></textarea></label>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="skip">Skip this one</button><button type="button" class="pill" id="cancel">Cancel</button><button class="pill main">Save</button></span></div>
 </form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
+<dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
+<dialog id="pland" aria-labelledby="p-h"><h2 id="p-h"></h2><p id="p-when"></p><p id="p-notes"></p><div id="p-jobs"></div><form id="p-add"><label class="w">Add a job<input id="p-new" autocomplete="off" placeholder="Ben to order the cake by Friday"></label><button class="pill w">Add job</button></form><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="p-edit">Change details</button><button class="pill main" id="p-close">Close</button></div></dialog>
+<dialog id="targd" aria-labelledby="t-h"><h2 id="t-h">Monthly targets</h2><form id="tf" method="dialog">
+<label class="w">Fixed<input id="t-Fixed" type="number" min="0" step="any" inputmode="decimal"></label>
+<label class="w">Essentials<input id="t-Essentials" type="number" min="0" step="any" inputmode="decimal"></label>
+<label class="w">Discretionary<input id="t-Discretionary" type="number" min="0" step="any" inputmode="decimal"></label>
+<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="t-cancel">Cancel</button><button class="pill main">Save</button></div></form></dialog>
+<dialog id="goald" aria-labelledby="g-h"><h2 id="g-h"></h2><form id="gf" method="dialog">
+<label class="w">What are you aiming for?<input id="g-name" required maxlength="80"></label>
+<label>How you’ll track it<select id="g-kind"><option value="n">Count the times</option><option value="$">Money saved</option><option value="jobs">Finish a set of jobs</option></select></label>
+<label>Whose<select id="g-who"><option value="">The whole family</option><option>Ben</option><option>Bridget</option></select></label>
+<div class="w pair" id="g-nums"><label>So far<input id="g-have" type="number" min="0" step="any" inputmode="decimal"></label><label>Target<input id="g-want" type="number" min="1" step="any" inputmode="decimal"></label></div>
+<label class="w">By when<input id="g-by" type="date"></label>
+<label class="w">Why it matters<input id="g-notes" maxlength="200"></label>
+<div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="g-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="g-cancel">Cancel</button><button class="pill main">Save</button></span></div>
+</form></dialog>
+<dialog id="shd" aria-labelledby="s-h"><h2 id="s-h">Change this</h2><form id="shf" method="dialog">
+<label class="w">What<input id="s-name" required maxlength="80"></label>
+<label>How much<input id="s-amount" maxlength="40" placeholder="2 packs"></label>
+<label>Shop<select id="s-shop"></select></label>
+<label class="w">Part of the shop<select id="s-section"></select></label>
+<label class="w ck"><input id="s-usual" type="checkbox">One of our usuals</label>
+<div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="s-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="s-cancel">Cancel</button><button class="pill main">Save</button></span></div>
+</form></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="app.js"></script>
+<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="money.js"></script><script src="app.js"></script>
 </body></html>
