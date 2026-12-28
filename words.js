@@ -5,7 +5,7 @@ const nice=(k,t)=>k===t?'today':k===plus(t,1)?'tomorrow':(d=>D[d.getDay()].slice
 const clock=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);return(h%12||12)+(m?':'+p2(m):'')+(h<12?' am':' pm')};
 const VERB=/^(buy|get|grab|call|ring|phone|book|pay|pick|drop|send|return|fix|order|clean|email|text|message|take|bring|put|sort|make|find|wash|collect|organi[sz]e|renew|confirm|check|post|cancel|replace|pack|wrap|print|sign|fill|write|move|sell|list|bake|cook|charge|empty|mow|paint|sand|install|tidy|plan|research|ask|tell|finish|start|set|do|register|enrol|submit|apply|update|look)\b/i;
 /* does item i happen on day k */
-function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return false;const a=day(i.date),b=day(k);
+function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return!!i.until&&k<=i.until;const a=day(i.date),b=day(k);
  if(i.rep==='m')return b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
  if(i.rep==='y')return a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();return gap(i.date,k)%Number(i.rep)===0}
 function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={title:'',kind:'job',who:'',date:'',time:'',end:'',rep:'',first:false,notes:''},m,asked=false;

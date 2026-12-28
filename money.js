@@ -11,7 +11,7 @@ function moneySum(M,fin){const y=yearOf(M,fin),d=y.out.now-y.out.then,n=M.months
  return{...y,d,by,less:by.filter(c=>c.d<0),more:by.filter(c=>c.d>0).reverse(),month,usual,cash,cashD:cash-M.cash.at(-2).v,cashY:cash-M.cash[0].v,left:y.in.now-y.out.now}}
 const low=n=>/^[A-Z]{2}/.test(n)?n:n[0].toLowerCase()+n.slice(1);
 const lessMore=d=>`<b>${$$(Math.abs(d))} ${d<0?'less':'more'}</b>`,upDown=d=>`<b>${d<0?'Down':'Up'} ${$$(Math.abs(d))}</b>`;
-const bar=(v,max,cls)=>`<i class="${cls}" style="width:${Math.max(1,Math.min(100,v/max*100)).toFixed(1)}%"></i>`;
+const bar=(v,max,cls)=>`<i class="${cls}" style="width:${(v>0?Math.max(1,Math.min(100,v/max*100)):0).toFixed(1)}%"></i>`;
 const lastEnd=M=>{const d=day(M.months.at(-1)+'-01');d.setDate(0);return d.getDate()+' '+M_[d.getMonth()]},M_=['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 function moneyTile(M,hidden,fin){if(hidden)return'<p class="empty">Amounts are hidden on this screen.</p>';const s=moneySum(M,fin);
@@ -28,7 +28,7 @@ function moneyPage(M,hidden,fin){if(hidden)return'<div class="body"><p class="em
  <section><h3>${mo} against target</h3><p class="sub">The line marks where you’d expect to be by today</p>${GROUPS.map(g=>{const cs=M.out.filter(c=>c.group===g),n=M.months.length-1,v=sum(cs.map(c=>c.m[n])),tg=M.target[g],over=v>tg*pace/100*1.05;return`<details class="tg"><summary><span><b>${g}</b><span>${$$(v)} of ${$$(tg)}</span></span><span class="tr">${bar(v,tg,v>tg?'b-more':'b-less')}<u style="left:${pace.toFixed(1)}%"></u></span><small>${v>tg?$$(v-tg)+' over':$$(tg-v)+' left'+(over?', running ahead':'')}</small></summary><ul class="lines">${[...cs].sort((a,b)=>b.m[n]-a.m[n]).map(c=>`<li><span>${E_(c.name)}</span><span>${$$(c.m[n])}</span></li>`).join('')}</ul></details>`}).join('')}</section>
  <section><h3>In the bank, month by month</h3><p class="sub">${upDown(s.cashY)} on a year ago</p><div class="plot" data-plot="cash"></div></section>
  <section><h3>Bills coming up</h3><ul class="lines">${M.bills.map(b=>`<li><span>${E_(b.name)}<small>${nice(b.date,today_())}</small></span><b>${$$(b.amount)}</b></li>`).join('')||'<li>None in the next month</li>'}</ul><p class="sub">${$$(sum(M.bills.map(b=>b.amount)))} in all, leaving about ${$$(s.cash-sum(M.bills.map(b=>b.amount)))}</p></section>
- <section><h3>Putting money aside</h3>${M.goals.map(g=>`<div class="goal"><span><b>${E_(g.name)}</b><span>${$$(g.saved)} of ${$$(g.goal)}</span></span><span class="tr">${bar(g.saved,g.goal,'b-less')}</span></div>`).join('')}</section></div>
+ <section><h3>Putting money aside</h3>${(M.goals||[]).map(g=>`<div class="goal"><span><b>${E_(g.name)}</b><span>${$$(g.saved)} of ${$$(g.goal)}</span></span><span class="tr">${bar(g.saved,g.goal,'b-less')}</span></div>`).join('')}</section></div>
  <details><summary>Every category, this year and last</summary><div class="tbl"><table><thead><tr><th>Category</th><th>This year</th><th>Last year</th><th>Difference</th></tr></thead><tbody>${GROUPS.map(g=>`<tr class="g"><th colspan="4">${g}</th></tr>`+s.cats.filter(c=>c.group===g).sort((a,b)=>b.now-a.now).map(c=>`<tr><td>${E_(c.name)}</td><td>${$$(c.now)}</td><td>${$$(c.then)}</td><td>${$$(Math.abs(c.d))} ${c.d<0?'less':'more'}</td></tr>`).join('')).join('')}</tbody></table></div></details></div>`}
 const E_=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),today_=()=>key(new Date());
 
