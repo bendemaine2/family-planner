@@ -68,7 +68,8 @@ export async function send(row, { calendar, timezone, token, email }, http = fet
     if (r.status !== 409) { await check(r); return 'added' }
   } else await check(got);
   const theirs = got.ok ? await got.json() : null;
-  await check(await call('PATCH', one, toEvent(row.item, timezone, firstDate(row.item, theirs))));
+  const began = row.event_id.startsWith('fam') ? null : theirs; // events the app made follow the app's own start date
+  await check(await call('PATCH', one, toEvent(row.item, timezone, firstDate(row.item, began))));
   return 'changed';
 }
 /* A new event has nothing to clear, so leave the empty fields out */
