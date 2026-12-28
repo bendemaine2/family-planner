@@ -17,14 +17,15 @@ export function rule(rep, date) {
 export function toEvent(item, tz, startDate = item.on_date) {
   const t = (item.start_time || '').slice(0, 5); let e = (item.end_time || '').slice(0, 5), endDate = startDate;
   if (t && !e) { const [h, m] = t.split(':').map(Number); e = p2((h + 1) % 24) + ':' + p2(m) } // no end given: one hour
-  if (t && e <= t) endDate = addDays(startDate, 1);                                          // runs past midnight
+  const last = !item.repeats && item.until > item.on_date ? item.until : '';                 // more than one day
+  if (last) endDate = last; else if (t && e <= t) endDate = addDays(startDate, 1);           // or runs past midnight
   const r = rule(item.repeats, item.on_date), compact = k => k.replaceAll('-', '');
   const skips = r ? (item.skips || []).map(k => t ? `EXDATE;TZID=${tz}:${compact(k)}T${t.replace(':', '')}00` : `EXDATE;VALUE=DATE:${compact(k)}`) : [];
   return {
     status: 'confirmed', summary: item.title,
     description: [item.notes, item.who && 'Who: ' + (item.who === 'Both' ? 'Ben and Bridget' : item.who)].filter(Boolean).join('\n\n'),
     start: t ? { dateTime: `${startDate}T${t}:00`, timeZone: tz, date: null } : { date: startDate, dateTime: null, timeZone: null },
-    end: t ? { dateTime: `${endDate}T${e}:00`, timeZone: tz, date: null } : { date: addDays(startDate, 1), dateTime: null, timeZone: null },
+    end: t ? { dateTime: `${endDate}T${e}:00`, timeZone: tz, date: null } : { date: addDays(last || startDate, 1), dateTime: null, timeZone: null },
     recurrence: r ? [r, ...skips] : [],
     extendedProperties: { private: { ourWeek: item.id } },
   };

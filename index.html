@@ -174,6 +174,11 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
 <dialog id="pland" aria-labelledby="p-h"><h2 id="p-h"></h2><p id="p-when"></p><p id="p-notes"></p><div id="p-jobs"></div><form id="p-add"><label class="w">Add a job<input id="p-new" autocomplete="off" placeholder="Ben to order the cake by Friday"></label><button class="pill w">Add job</button></form><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="p-edit">Change details</button><button class="pill main" id="p-close">Close</button></div></dialog>
+<dialog id="targd" aria-labelledby="t-h"><h2 id="t-h">Monthly targets</h2><form id="tf" method="dialog">
+<label class="w">Fixed<input id="t-Fixed" type="number" min="0" step="any" inputmode="decimal"></label>
+<label class="w">Essentials<input id="t-Essentials" type="number" min="0" step="any" inputmode="decimal"></label>
+<label class="w">Discretionary<input id="t-Discretionary" type="number" min="0" step="any" inputmode="decimal"></label>
+<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="t-cancel">Cancel</button><button class="pill main">Save</button></div></form></dialog>
 <dialog id="goald" aria-labelledby="g-h"><h2 id="g-h"></h2><form id="gf" method="dialog">
 <label class="w">What are you aiming for?<input id="g-name" required maxlength="80"></label>
 <label>How you’ll track it<select id="g-kind"><option value="n">Count the times</option><option value="$">Money saved</option><option value="jobs">Finish a set of jobs</option></select></label>
