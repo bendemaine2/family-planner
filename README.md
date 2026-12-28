@@ -13,6 +13,8 @@ One shared list of events and jobs for the family.
 No build step. Vercel serves the files as they are.
 
 ## How changes go live
-1. Claude puts a change on its own branch and opens a pull request.
-2. Ben reads it and presses **Squash and merge**.
-3. Vercel puts the merged version online by itself.
+1. Claude shows Ben a change and asks him.
+2. Once he says yes, Claude puts it on `main`.
+3. Vercel puts that version online by itself.
+
+This repository is public. Keep names, emails, dates, money figures and keys out of it: they belong in the database.
