@@ -37,7 +37,8 @@ h1{font-size:clamp(28px,7cqw,52px)}
 header .lead{display:flex;align-items:center;gap:14px}
 #add{display:flex;gap:8px;background:light-dark(#15241d,#24372d);border-radius:30px;padding:8px}
 #q{flex:1;border:0;background:none;color:#fff;font-size:18px;padding:0 14px;min-height:44px;outline:0}#q::placeholder{color:#b9ccc2}
-#add:focus-within{outline:3px solid var(--ben);outline-offset:2px}#add button{background:#fff;color:#15241d;border:0}
+#add:focus-within{outline:3px solid var(--ben);outline-offset:2px}#add .pill{background:#fff;color:#15241d;border:0}
+#mic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff}#mic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#mic:hover{background:#ffffff26}#mic[aria-pressed=true]{background:#ffb48f;color:#15241d;animation:mic 1.2s ease-in-out infinite}@keyframes mic{50%{box-shadow:0 0 0 7px #ffb48f55}}
 #read{margin:8px 0 0 22px;min-height:22px;color:var(--soft)}#read b{color:var(--ink)}
 #note{margin:0;color:var(--warn);font-weight:600}
 footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}footer p{margin:0;color:var(--soft)}
@@ -152,7 +153,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
 <div id="app" hidden><div class="wrap">
 <header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div><div class="seg" id="people" role="group" aria-label="Whose"></div></header>
-<div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button class="pill">Add</button></form><p id="read" aria-live="polite"></p></div>
+<div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button type="button" id="mic" aria-pressed="false" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="pill">Add</button></form><p id="read" aria-live="polite"></p></div>
 <p id="note" role="status" hidden></p>
 <main id="main"></main>
 <footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><button class="pill" id="out">Sign out</button></footer>

@@ -30,6 +30,7 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  else if(cut(/\son the (\d{1,2})(?:st|nd|rd|th)(?=[\s,])/i)){const n=day(today),mk=a=>new Date(n.getFullYear(),n.getMonth()+a,+m[1]);let x=mk(0);if(x.getDate()!==+m[1]||key(x)<today)x=mk(1);if(x.getDate()===+m[1])o.date=key(x)}
  const hm=(h,mi,ap)=>{h=+h;if(h>23||+mi>59)return'';ap=(ap||'').toLowerCase()[0];if(ap==='p'&&h<12)h+=12;else if(ap==='a'&&h===12)h=0;else if(!ap&&h>0&&h<8)h+=12;return p2(h)+':'+p2(mi||0)};
  if(cut(/\s(?:from |at )?(\d{1,2})(?:[:.](\d\d))? ?([ap]\.?m\.?)? ?(?:-|–|to|until|till) ?(\d{1,2})(?:[:.](\d\d))? ?([ap]\.?m\.?)(?=[\s,])/i)){o.time=hm(m[1],m[2],m[3]||m[6]);o.end=hm(m[4],m[5],m[6]);if(!m[3]&&o.time>o.end)o.time=hm(m[1],m[2],'a')}
+ else if(cut(/\sfrom (\d{1,2})(?:[:.](\d\d))? ?(?:-|–|to|until|till) ?(\d{1,2})(?:[:.](\d\d))?(?=[\s,])/i)){o.time=hm(m[1],m[2]);o.end=hm(m[3],m[4])}
  else if(cut(/\s(?:at |by )?(\d{1,2})(?:[:.](\d\d))? ?([ap]\.?m\.?)(?=[\s,])/i)||cut(/\sat (\d{1,2})(?:[:.](\d\d))?(?=[\s,])/i))o.time=hm(m[1],m[2],m[3]);
  else if(cut(/\sat (?:noon|midday)(?=[\s,])/i))o.time='12:00';
  if(o.time&&!o.date)o.date=today;
@@ -38,4 +39,14 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  const verb=VERB.test(s);
  if(!asked&&!verb&&o.date&&(o.time||/\b(party|birthday|dinner|lunch|breakfast|brunch|drinks|appointment|dentist|doctor|gp|physio|swimming|soccer|recorder|class|lesson|concert|assembly|holiday|trip|flight|wedding|meeting|visit|playdate|bbq|picnic)\b/i.test(s)))o.kind='event';
  return o}
-if(typeof module!=="undefined")module.exports={read,on,plus,day,key};
+/* speech arrives as words, so turn "half past three" and "two packs" into the numbers the reader expects */
+const NUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+function spoken(t){const n='('+Object.keys(NUM).join('|')+'|\\d{1,2})',v=x=>NUM[x.toLowerCase()]||+x,R=(s,f)=>{t=t.replace(new RegExp(s,'gi'),f)};
+ t=t.replace(/\s+/g,' ').trim();const h=t.length/2|0;if(t.length>9&&t.slice(0,h).trim().toLowerCase()===t.slice(h).trim().toLowerCase())t=t.slice(0,h).trim(); /* some iPhones repeat the whole phrase */
+ R('\\bhalf past '+n+'\\b',(_,a)=>v(a)+':30');R('\\bquarter past '+n+'\\b',(_,a)=>v(a)+':15');R('\\bquarter to '+n+'\\b',(_,a)=>(v(a)-1||12)+':45');
+ R('\\b(at|from|to|until|till|by) '+n+' (fifteen|thirty|forty[- ]five)\\b',(_,p,a,b)=>p+' '+v(a)+':'+({fifteen:15,thirty:30}[b.toLowerCase()]||45));
+ R('\\bfrom '+n+' (?:to|until|till) '+n+'\\b',(_,a,b)=>'from '+v(a)+' to '+v(b));R('(\\d:\\d\\d) ?([ap])\\.? ?m\\b\\.?',(_,a,b)=>a+' '+b.toLowerCase()+'m');
+ R('\\b(at|from|until|till) '+n+"(?: o'?clock)?(?=\\s|$|,)",(_,p,a)=>p+' '+v(a));R('(?<![:.\\d])\\b'+n+"(?: o'?clock)? ?([ap])\\.? ?m\\b\\.?",(_,a,b)=>v(a)+' '+b.toLowerCase()+'m');
+ R('\\b'+n+' (?=(?:packs?|packets?|bags?|boxes|bottles?|cartons?|bunches|loaves|kilos?|litres?|tins?|cans?|dozen)\\b)',(_,a)=>v(a)+' ');
+ return t.replace(/[.!?]+$/,'')}
+if(typeof module!=="undefined")module.exports={spoken,read,on,plus,day,key};

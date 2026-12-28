@@ -21,7 +21,9 @@ const RULES=[
 ['pasta|spaghetti|penne|cumin|paprika|turmeric|cinnamon|oregano|(?:organic )?spices?',"Panetta's",'Pantry'],
 ['rice|flour|sugar|crackers|biscuits|chips|nuts|almonds|salt|pepper','Woolworths','Pantry'],
 ['(?:fresh )?fruit|apples?|bananas?|oranges?|mandarins?|pears?|grapes?|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|berries|mango(?:es)?|melons?|watermelons?|pineapples?|kiwi(?: fruit|s)?|peach(?:es)?|nectarines?|plums?|cherries|lemons?|limes?|avocados?|(?:cherry )?tomato(?:es)?|cucumbers?|lettuces?|spinach|kale|broccoli|cauliflower|zucchinis?|capsicums?|eggplants?|mushrooms?|celery|beans|peas|corn|pumpkins?|garlic|ginger|chill?i(?:e?s)?|cabbages?|beetroots?|leeks?|spring onions?|salad|herbs|basil|coriander|parsley|mint|veg(?:gies|etables)?',"Panetta's",'Fruit and veg'],
-].map(([w,shop,section])=>({any:new RegExp('\\b(?:'+w+')\\b','i'),end:new RegExp('(?:^|\\s)(?:'+w+')$','i'),shop,section}));
+];
+const WHOLE=RULES.filter(r=>!r[0].startsWith('ice cream')).map(r=>new RegExp('^(?:'+r[0].replace(/(?:tinned|canned|tins\? of|cans\? of|frozen) \[a-z \]\+\|?/g,'')+')$','i')).concat(/^ice cream$|^pizzas?$/i);
+RULES.forEach((r,i)=>RULES[i]=(([w,shop,section])=>({any:new RegExp('\\b(?:'+w+')\\b','i'),end:new RegExp('(?:^|\\s)(?:'+w+')$','i'),shop,section}))(r));
 const guess=(name,end)=>{const r=RULES.find(r=>r[end?'end':'any'].test(name));return r?{shop:r.shop,section:r.section}:null};
 const same=n=>n.toLowerCase().replace(/[’']/g,'').replace(/ies$/,'y').replace(/(o|ch|sh)es$/,'$1').replace(/([^s])s$/,'$1');
 /* "2 packs of nappies" -> Nappies, 2 packs */
@@ -29,7 +31,13 @@ function thing(t){let s=t.trim().replace(/[’]/g,"'").replace(/^(?:some|more|a 
  const m=s.match(/^(\d+(?:\.\d+)?\s?(?:x|kg|g|ml|l|litres?|packs?|packets?|bags?|boxes|box|bottles?|cartons?|dozen|bunch(?:es)?|loaves|loaf)?(?:\s+of)?)\s+(?=\S)/i);
  if(m){amount=m[1].replace(/\s+of$/i,'').trim();s=s.slice(m[0].length)}
  s=s.replace(/\s+/g,' ').trim().slice(0,80);return s?{name:s[0].toUpperCase()+s.slice(1),amount,...(guess(s)||{shop:'',section:''})}:null}
-const pieces=t=>{const c=t.split(/\s*(?:,|;|\n|&|\+)\s*(?:and\s+)?/i).filter(Boolean);return c.flatMap(p=>{const a=p.split(/\s+and\s+/i);return a.length>1&&a.every(x=>guess(x))?a:[p]})};
+/* "milk eggs bread" said without pauses. "Apple juice" and "potato chips" stay together. */
+const LONE=/^(?:milk|bread|eggs?|butter|cheese|yog(?:h)?urts?|nappies|wipes|coffee)$/i,TAIL=/^(?:juice|chips|crackers|salad|pizzas?|beers?|tea|oil|biscuits)$/i;
+function run(p){const w=p.trim().split(/\s+/),out=[];if(w.length<2||/\d/.test(p)||WHOLE.some(r=>r.test(p.trim())))return[p];
+ for(let i=0;i<w.length;){let n=Math.min(3,w.length-i);for(;n;n--){const x=w.slice(i,i+n).join(' ');if(WHOLE.some(r=>r.test(x)))break}if(!n)return[p];
+  const x=w.slice(i,i+n).join(' '),last=out.at(-1);if(last&&(TAIL.test(x)&&!LONE.test(last)&&!/s$/i.test(last)||/^garlic bread$|^butter chicken$/i.test(last+' '+x)))out[out.length-1]=last+' '+x;else out.push(x);i+=n}return out}
+const pieces=t=>split(t).flatMap(run);
+const split=t=>{const c=t.split(/\s*(?:,|;|\n|&|\+)\s*(?:and\s+)?/i).filter(Boolean);return c.flatMap(p=>{const a=p.split(/\s+and\s+/i);return a.length>1&&a.every(x=>guess(x))?a:[p]})};
 const things=t=>pieces(t).map(thing).filter(Boolean);
 /* Things to buy if the sentence is about shopping, otherwise null. "Buy nappies on Wednesday" has a day, so it stays a job. */
 function shopping(text){const t=text.trim().replace(/[.!]+$/,'');let m=t.match(/^(?:(?:please\s+)?(?:add|put|stick)\s+)?(.+?)\s+(?:to|on|onto)\s+(?:the\s+|our\s+|my\s+)?(?:shopping|grocer(?:y|ies))(?:\s+list)?$/i)||t.match(/^(?:shopping|groceries)(?:\s+list)?\s*[:,-]\s*(.+)$/i)||t.match(/^(?:we(?:'|’)?(?:re| are| have|ve)?\s+)?(?:out of|run out of|running out of|low on|running low on)\s+(.+)$/i);

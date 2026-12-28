@@ -177,6 +177,17 @@ const known=t=>shop.find(s=>same(s.name)===same(t.name))||t;
 function hint(){const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
  const l=heard(v);if(l){$('read').innerHTML='Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', ');return}const o=read(v,today);$('read').innerHTML=`<b>${E(o.title)}</b> · ${E(said(o))}`}
 $('q').oninput=hint;
+/* speaking instead of typing. The words land in the bar to check; nothing is added until Add is pressed. */
+const Ear=self.SpeechRecognition||self.webkitSpeechRecognition,touch=matchMedia('(pointer:coarse)').matches,KEYS=touch?'tap the microphone on your keyboard and speak.':'please type it.';let ear=null;
+const listening=on=>{$('mic').setAttribute('aria-pressed',on);$('mic').setAttribute('aria-label',on?'Stop listening':'Speak instead of typing');if(on){$('q').placeholder='Listening…';$('read').textContent='Listening… tap the microphone again to stop.'}else hint()};
+function noEar(why){const r=ear;ear=null;listening(false);try{r?.abort()}catch{}$('q').focus();$('read').textContent=why+' '+KEYS[0].toUpperCase()+KEYS.slice(1)}
+$('mic').onclick=()=>{if(ear)return ear.stop();if(!Ear)return noEar('Voice doesn’t work in this browser.');
+ const r=ear=new Ear(),before=$('q').value.trim();let got=false;r.lang='en-AU';r.interimResults=true;$('q').blur();listening(true);
+ const wait=setTimeout(()=>{if(ear===r&&!got)noEar('I couldn’t hear anything.')},9000);
+ r.onresult=e=>{if(ear!==r)return;got=true;const t=spoken([...e.results].map(x=>x[0].transcript).join(' '));if(t){$('q').value=before?before+' '+t:t;hint()}};
+ r.onerror=e=>{clearTimeout(wait);if(ear!==r||e.error==='aborted')return;noEar(e.error==='no-speech'?'I couldn’t hear anything.':e.error==='not-allowed'||e.error==='service-not-allowed'?'This device isn’t letting the app listen.':'Voice isn’t working just now.')};
+ r.onend=()=>{clearTimeout(wait);if(ear===r){ear=null;listening(false);if(!got)$('read').textContent='I didn’t catch that. Tap the microphone to try again.'}};
+ try{r.start()}catch{clearTimeout(wait);noEar('Voice isn’t working just now.')}};
 $('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const l=heard(v);if(l){if(l.length&&await addShop(l)){$('q').value='';hint()}return}
  const n={...read(v,today),said:v,id:crypto.randomUUID(),done:false};if(await save(n,'Added: '+said(n),()=>remove(n))){$('q').value='';hint();if(person!=='Everyone'&&!mine(n)){person='Everyone';keep();draw()}}};
 const shift=n=>{if(!n)start=today;else if(mode==='month'){const d=day(start.slice(0,8)+'01');d.setMonth(d.getMonth()+n);start=key(d)}else start=plus(start,7*n);draw()};
@@ -187,7 +198,7 @@ let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;page=location.hash.slice(1) in PAGES?location.hash.slice(1)||'home':'home';show(true);hint();draw();load();
  channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';show(false)}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
