@@ -4,6 +4,7 @@ export const addDays = (k, n) => { const d = new Date(k + 'T00:00:00Z'); d.setUT
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 export function rule(rep, date) {
+  if (rep === '1') return 'RRULE:FREQ=DAILY';
   if (rep === '7') return 'RRULE:FREQ=WEEKLY';
   if (rep === '14') return 'RRULE:FREQ=WEEKLY;INTERVAL=2';
   if (rep === 'y') return 'RRULE:FREQ=YEARLY';

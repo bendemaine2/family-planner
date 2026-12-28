@@ -105,7 +105,7 @@ async function saveShop(list,msg,back){for(const s of list)shop=put(shop,s);draw
 async function dropShop(ids){shop=shop.filter(s=>!ids.includes(s.id));draw();busy++;const{error}=await sb.from('shopping').delete().in('id',ids);busy--;if(error){toast('That didn’t delete. Please try again.');load();return false}return true}
 /* add things to buy, reusing anything we've bought before so its shop is remembered */
 function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const old=shop.find(s=>same(s.name)===same(t.name));if(out.some(o=>same(o.name)===same(t.name)))continue;if(old){was.push(old);out.push({...old,needed:true,amount:t.amount||(old.needed?old.amount:'')})}else{const n={...t,id:crypto.randomUUID(),usual:false,needed:true,bought:''};fresh.push(n.id);out.push(n)}}
- const names=out.map(o=>o.name).join(', ');return saveShop(out,'On the shopping list: '+names,async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)})}
+ const names=out.map(o=>o.name).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
 async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t;
@@ -119,6 +119,7 @@ const get=id=>items.find(i=>i.id===id);
 function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':i.date?'Add to '+nice(i.date,today):'Add something big';for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes,until:i.until}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('e-big').checked=!!i.big;$('e-part').innerHTML='<option value="">Nothing in particular</option>'+[...bigs().map(x=>[x[0].id,x[0].title]),...goals.filter(g=>g.kind==='jobs').map(g=>[g.id,g.name])].map(([v,t])=>`<option value="${E(v)}">${E(t)}</option>`).join('');$('e-part').value=i.part||'';kindOf();$('dayd').close();$('pland').close();$('dlg').showModal();if(!i.id)$('e-title').focus()}
 const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e-who').value,date:$('e-date').value,rep:$('e-date').value?$('e-rep').value:'',time:$('e-date').value?$('e-time').value:'',end:$('e-date').value&&$('e-time').value?$('e-end').value:'',first:$('e-kind').value==='job'&&$('e-first').checked,notes:$('e-notes').value.trim(),until:$('e-date').value?$('e-until').value:'',big:$('e-kind').value==='event'&&$('e-big').checked,part:$('e-kind').value==='job'?$('e-part').value:''});
 const kindOf=()=>{const j=$('e-kind').value==='job';$('fl').hidden=$('pl').hidden=!j;$('bl').hidden=$('ul').hidden=j};
+function openThing(s){editing=s;$('s-del').hidden=!s.id;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;$('shd').showModal()}
 const choose=(el,list,v,blank)=>{el.innerHTML=[`<option value="">${blank}</option>`,...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i:id,d}=b.dataset;
  if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
@@ -137,7 +138,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  const s=shop.find(x=>x.id===id);
  if(a==='buy'&&s)return saveShop([{...s,needed:!s.needed,bought:s.needed?new Date().toISOString():'',amount:s.amount}],s.needed?'Got it: '+s.name:'',s.needed?()=>saveShop([s]):null);
  if(a==='need'&&s)return saveShop([{...s,needed:true,amount:'',bought:''}]);
- if(a==='thing'&&s){editing=s;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;return $('shd').showModal()}
+ if(a==='thing'&&s)return openThing(s);
+ if(a==='fix')return fix(+d);
+ if(a==='drop'){drafts.splice(+d,1);return drafts.length?drawDrafts():$('chk').close()}
+ if(a==='dwho'){const o=['',...P],x=drafts[+d];x.who=o[(o.indexOf(who(x.who))+1)%4];return drawDrafts()}
  const it=get(id);if(!it)return;
  if(a==='open')openEd(it,d);
  if(a==='who'){const o=['',...P];save({...it,who:o[(o.indexOf(who(it.who))+1)%4]})}
@@ -165,17 +169,21 @@ $('d-close').onclick=()=>$('dayd').close();$('dayd').onclose=()=>{shown=null};$(
 $('e-kind').onchange=kindOf;$('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();remove(editing)};
 $('skip').onclick=()=>{const i=editing;$('dlg').close();save({...i,skips:[...(i.skips||[]),occ]},'Skipped '+nice(occ,today),()=>save(i))};
-$('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;const old=editing.id?get(editing.id)||editing:null,n=old?{...old,...v}:{...v,id:crypto.randomUUID(),done:false};if(await save(n,old?'Saved':'Added “'+n.title+'”',()=>old?save(old):remove(n)))$('dlg').close()};
+$('dlg').onclose=$('shd').onclose=()=>{fixing=-1};
+$('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;if(fixing>=0){fixed(v);return $('dlg').close()}const old=editing.id?get(editing.id)||editing:null,n=old?{...old,...v}:{...v,id:crypto.randomUUID(),done:false};if(await save(n,old?'Saved':'Added “'+n.title+'”',()=>old?save(old):remove(n)))$('dlg').close()};
 $('s-cancel').onclick=()=>$('shd').close();
 $('s-del').onclick=async()=>{const s=editing;$('shd').close();if(await dropShop([s.id]))toast('Deleted “'+s.name+'”',()=>saveShop([s]))};
-$('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
+$('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(fixing>=0){fixed({name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked});return $('shd').close()}if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
 
 /* the bar at the top */
-const said=o=>[o.kind==='job'?'Job':'Event',o.date?nice(o.date,today)+(o.rep?', then every '+(o.rep==='14'?'fortnight':'week'):''):'no day yet',o.time?clock(o.time)+(o.end?' to '+clock(o.end):''):'',o.who||(o.kind==='job'?'nobody yet':''),o.first?'do first':''].filter(Boolean).join(' · ');
+const EVERY={1:'day',7:'week',14:'fortnight',m:'month',y:'year'};
+const said=o=>[o.kind==='job'?'Job':o.big?'Something to look forward to':'Event',o.date?nice(o.date,today)+(o.until?' to '+nice(o.until,today):'')+(o.rep?', then every '+EVERY[o.rep]:''):'no day yet',o.time?clock(o.time)+(o.end?' to '+clock(o.end):''):'',o.who||(o.kind==='job'?'nobody yet':''),o.first?'do first':''].filter(Boolean).join(' · ');
 const heard=v=>page==='shopping'?shopping(v)||things(v):shopping(v);
 const known=t=>shop.find(s=>same(s.name)===same(t.name))||t;
-function hint(){const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
- const l=heard(v);if(l){$('read').innerHTML='Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', ');return}const o=read(v,today);$('read').innerHTML=`<b>${E(o.title)}</b> · ${E(said(o))}`}
+/* a plain list of things we know, like "milk and eggs", needs no thinking about */
+const groceries=v=>{const l=heard(v);return l?.length&&l.every(t=>shop.some(s=>same(s.name)===same(t.name))||WHOLE.some(r=>r.test(t.name)))?l:null};
+function hint(){if(sorting)return;const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
+ const l=groceries(v);$('read').innerHTML=l?'Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', '):'Tap Add and you can check it before it’s saved.'}
 $('q').oninput=hint;
 /* speaking instead of typing. The words land in the bar to check; nothing is added until Add is pressed. */
 const Ear=self.SpeechRecognition||self.webkitSpeechRecognition,touch=matchMedia('(pointer:coarse)').matches,KEYS=touch?'tap the microphone on your keyboard and speak.':'please type it.';let ear=null;
@@ -186,10 +194,32 @@ $('mic').onclick=()=>{if(ear)return ear.stop();if(!Ear)return noEar('Voice doesn
  const wait=setTimeout(()=>{if(ear===r&&!got)noEar('I couldn’t hear anything.')},9000);
  r.onresult=e=>{if(ear!==r)return;got=true;const t=spoken([...e.results].map(x=>x[0].transcript).join(' '));if(t){$('q').value=before?before+' '+t:t;hint()}};
  r.onerror=e=>{clearTimeout(wait);if(ear!==r||e.error==='aborted')return;noEar(e.error==='no-speech'?'I couldn’t hear anything.':e.error==='not-allowed'||e.error==='service-not-allowed'?'This device isn’t letting the app listen.':'Voice isn’t working just now.')};
- r.onend=()=>{clearTimeout(wait);if(ear===r){ear=null;listening(false);if(!got)$('read').textContent='I didn’t catch that. Tap the microphone to try again.'}};
+ r.onend=()=>{clearTimeout(wait);if(ear===r){ear=null;listening(false);if(got)$('add').requestSubmit();else $('read').textContent='I didn’t catch that. Tap the microphone to try again.'}};
  try{r.start()}catch{clearTimeout(wait);noEar('Voice isn’t working just now.')}};
-$('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const l=heard(v);if(l){if(l.length&&await addShop(l)){$('q').value='';hint()}return}
- const n={...read(v,today),said:v,id:crypto.randomUUID(),done:false};if(await save(n,'Added: '+said(n),()=>remove(n))){$('q').value='';hint();if(person!=='Everyone'&&!mine(n)){person='Everyone';keep();draw()}}};
+/* Claude works out what was meant, then the person checks it. If Claude can't be reached, the simple rules in words.js have a go. */
+const WHY={credit:'Claude’s credit has run out, so I’ve had a simpler go at this.',key:'Claude isn’t connected, so I’ve had a simpler go at this.',limit:'That’s a lot for one day, so I’ve had a simpler go at this.'};
+const toBuy=(name,amount,check='')=>{const t={name,amount,...(guess(name)||{shop:'',section:''})},k=known(t);return{buy:true,name,amount,shop:k.shop,section:k.section,check}};
+const roughly=v=>{const l=heard(v);return l?.length?l.map(t=>toBuy(t.name,t.amount)):[read(v,today)]};
+async function meaning(v){let r;try{r=await Promise.race([sb.functions.invoke('reader',{body:{text:v,today,page}}),new Promise((_,no)=>setTimeout(no,14000))])}catch{}
+ const d=r&&!r.error&&r.data;if(d?.ok)return{note:d.reply||'',list:d.items.map(({type,...i})=>type==='shopping'?toBuy(i.title,i.amount,i.check):{...i,kind:type})};
+ return{note:(WHY[d?.reason]||'I couldn’t reach Claude, so I’ve had a simpler go at this.')+' Please check it.',list:roughly(v)}}
+let drafts=[],fixing=-1,sorting=false,words='';
+const thinking=on=>{sorting=on;$('go').disabled=on;$('go').textContent=on?'Sorting…':'Add';$('q').readOnly=on;$('mic').disabled=on;if(on)$('read').textContent='Working out what you mean…';else hint()};
+$('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v||sorting)return;const l=groceries(v);
+ if(l){const a=await addShop(l);if(a){$('q').value='';hint();toast('On the shopping list: '+a.names,a.undo)}return}
+ thinking(true);const m=await meaning(v);if(!live)return;thinking(false);
+ if(!m.list.length){$('read').textContent=m.note||'I couldn’t make anything of that. Try saying it another way.';return}
+ words=v;drafts=m.list.map(d=>({...d,id:crypto.randomUUID()}));$('c-note').textContent=m.note;drawDrafts();$('q').blur();$('chk').showModal()};
+function drawDrafts(){$('c-list').innerHTML=drafts.map((d,n)=>`<div class="jr"><button class="name" data-a="fix" data-d="${n}"><span class="t">${E(d.buy?d.name:d.title)}</span><small>${E(d.buy?['Shopping',d.amount,place(d)].filter(Boolean).join(' · '):said({...d,who:d.kind==='job'?' ':d.who}).replace(' ·  ',''))}</small>${d.notes?`<small>${E(d.notes)}</small>`:''}${d.check?`<small class="ck2">${E(d.check)}</small>`:''}</button>${d.kind==='job'?`<button class="who ${who(d.who)||'none'}" data-a="dwho" data-d="${n}" aria-label="${E(d.title)}: ${who(d.who)||'nobody yet'}. Change who">${who(d.who)||'Who?'}</button>`:''}<button class="x" data-a="drop" data-d="${n}" aria-label="Leave out: ${E(d.buy?d.name:d.title)}">×</button></div>`).join('');$('c-save').textContent=drafts.length>1?`Save all ${drafts.length}`:'Save'}
+function fix(n){const d=drafts[n];if(d.buy)openThing({...d,id:''});else{openEd({...d,id:''});$('dh').textContent='Change this'}fixing=n}
+function fixed(v){drafts[fixing]={...drafts[fixing],...v,check:''};drawDrafts()}
+$('c-back').onclick=()=>$('chk').close();
+$('c-save').onclick=async()=>{const b=$('c-save');if(b.disabled)return;b.disabled=true;const bad=()=>{b.disabled=false;$('c-note').textContent='That didn’t save. Please try again.';drawDrafts()},names=drafts.map(d=>d.buy?d.name:d.title),undo=[];
+ const buys=drafts.filter(d=>d.buy),news=drafts.filter(d=>!d.buy).map(({check,...d})=>({...d,said:words,done:false}));
+ if(news.length){busy++;const{error}=await sb.from('items').upsert(news.map(toRow));busy--;if(error)return bad();for(const n of news)items=put(items,n);if(news.some(n=>n.kind==='event'))soon(2500);
+  undo.push(async()=>{const ids=news.map(n=>n.id);items=items.filter(i=>!ids.includes(i.id));draw();busy++;const{error}=await sb.from('items').delete().in('id',ids);busy--;if(error){toast('That didn’t delete. Please try again.');load()}})}
+ if(buys.length){const a=await addShop(buys.map(({buy,check,id,...t})=>t));if(!a)return bad();undo.push(a.undo)}
+ b.disabled=false;drafts=[];$('chk').close();$('q').value='';hint();if(person!=='Everyone'&&news.some(n=>!mine(n))){person='Everyone';keep()}draw();toast('Added: '+names.join(', '),async()=>{for(const u of undo)await u()})};
 const shift=n=>{if(!n)start=today;else if(mode==='month'){const d=day(start.slice(0,8)+'01');d.setMonth(d.getMonth()+n);start=key(d)}else start=plus(start,7*n);draw()};
 setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;today=n;if(live){draw();hint()}}},30000);
 
