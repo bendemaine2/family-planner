@@ -1,0 +1,40 @@
+/* Which shop a thing comes from, and spotting shopping in a sentence. Plain functions, no page access. */
+const SHOPS=["Aldi","Woolworths","Panetta's","Harris Farm","Health food store"],AISLED=["Aldi","Woolworths"];
+const SECTIONS=['Fruit and veg','Bakery','Meat and fish','Dairy','Tins and jars','Sauces and oils','Spreads','Breakfast','Pantry','Tea and coffee','Chilled and frozen','Drinks','Baby','Household','Bathroom'];
+/* First match wins, so the particular ones come before the general ones */
+const RULES=[
+['tomato paste|tinned [a-z ]+|canned [a-z ]+|tins? of [a-z ]+|cans? of [a-z ]+|passata|baked beans|chickpeas|lentils|coconut (?:milk|cream)|(?:chicken|beef|vegetable|veggie) stock|stock cubes','Woolworths','Tins and jars'],
+['fish sauce|soy sauce|(?:tomato )?ketchup|tomato sauce|mayo(?:nnaise)?|mustard|vinegar|olive oil|oil','Woolworths','Sauces and oils'],
+['almond butter|peanut butter','Aldi','Spreads'],['vegemite|honey|jam','Woolworths','Spreads'],
+['toilet (?:paper|rolls?)|paper towels?|baking paper|foil|cling ?(?:film|wrap)|bin (?:bags|liners)|sponges?|bleach|(?:laundry|dishwash(?:ing|er)?|washing(?: up)?) (?:powder|liquid|soap|tablets|detergent)|dish soap|detergent|tissues','Woolworths','Household'],
+['shampoo|conditioner|toothpaste|toothbrush(?:es)?|deodorant|(?:hand |body )?soap|razors?','Woolworths','Bathroom'],
+['wraps?|tortillas?','Woolworths','Bakery'],['tea ?bags|(?:herbal |green |organic )?tea|coffee(?: beans)?','Woolworths','Tea and coffee'],
+['ice cream|frozen [a-z ]+|pizzas?','Aldi','Chilled and frozen'],
+['fish|salmon|barramundi|snapper|trout|cod|prawns?|squid|mussels|oysters','Harris Farm','Meat and fish'],
+['lamb(?: necks?| chops| shoulder)?|pork(?: cutlets?| chops| belly)?','Woolworths','Meat and fish'],
+['mince|chicken(?: thighs?| breasts?| drumsticks?)?|beef|steaks?|sausages?|bacon|ham','Aldi','Meat and fish'],
+['halloumi|feta|yog(?:h)?urts?(?: pouches)?|parmesan|mozzarella|cheddar|cheese|butter|milk|cream','Aldi','Dairy'],
+['weet-?bix|wheat biscuits|cereal|oats|muesli|granola','Aldi','Breakfast'],['napp(?:y|ies)|formula|(?:baby )?wipes','Aldi','Baby'],
+['wine|beers?','Aldi','Drinks'],['juice|sparkling water|soda water','Woolworths','Drinks'],
+['sweet potato(?:es)?',"Panetta's",'Fruit and veg'],['carrots?|potato(?:es)?|onions?','Aldi','Fruit and veg'],
+['bread(?: rolls)?|sourdough|bagels?|eggs?',"Panetta's",'Bakery'],
+['pasta|spaghetti|penne|cumin|paprika|turmeric|cinnamon|oregano|(?:organic )?spices?',"Panetta's",'Pantry'],
+['rice|flour|sugar|crackers|biscuits|chips|nuts|almonds|salt|pepper','Woolworths','Pantry'],
+['(?:fresh )?fruit|apples?|bananas?|oranges?|mandarins?|pears?|grapes?|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|berries|mango(?:es)?|melons?|watermelons?|pineapples?|kiwi(?: fruit|s)?|peach(?:es)?|nectarines?|plums?|cherries|lemons?|limes?|avocados?|(?:cherry )?tomato(?:es)?|cucumbers?|lettuces?|spinach|kale|broccoli|cauliflower|zucchinis?|capsicums?|eggplants?|mushrooms?|celery|beans|peas|corn|pumpkins?|garlic|ginger|chill?i(?:e?s)?|cabbages?|beetroots?|leeks?|spring onions?|salad|herbs|basil|coriander|parsley|mint|veg(?:gies|etables)?',"Panetta's",'Fruit and veg'],
+].map(([w,shop,section])=>({any:new RegExp('\\b(?:'+w+')\\b','i'),end:new RegExp('(?:^|\\s)(?:'+w+')$','i'),shop,section}));
+const guess=(name,end)=>{const r=RULES.find(r=>r[end?'end':'any'].test(name));return r?{shop:r.shop,section:r.section}:null};
+const same=n=>n.toLowerCase().replace(/[’']/g,'').replace(/ies$/,'y').replace(/(o|ch|sh)es$/,'$1').replace(/([^s])s$/,'$1');
+/* "2 packs of nappies" -> Nappies, 2 packs */
+function thing(t){let s=t.trim().replace(/[’]/g,"'").replace(/^(?:some|more|a few|a|an|the|any)\s+/i,'').replace(/[.!]+$/,''),amount='';
+ const m=s.match(/^(\d+(?:\.\d+)?\s?(?:x|kg|g|ml|l|litres?|packs?|packets?|bags?|boxes|box|bottles?|cartons?|dozen|bunch(?:es)?|loaves|loaf)?(?:\s+of)?)\s+(?=\S)/i);
+ if(m){amount=m[1].replace(/\s+of$/i,'').trim();s=s.slice(m[0].length)}
+ s=s.replace(/\s+/g,' ').trim().slice(0,80);return s?{name:s[0].toUpperCase()+s.slice(1),amount,...(guess(s)||{shop:'',section:''})}:null}
+const pieces=t=>{const c=t.split(/\s*(?:,|;|\n|&|\+)\s*(?:and\s+)?/i).filter(Boolean);return c.flatMap(p=>{const a=p.split(/\s+and\s+/i);return a.length>1&&a.every(x=>guess(x))?a:[p]})};
+const things=t=>pieces(t).map(thing).filter(Boolean);
+/* Things to buy if the sentence is about shopping, otherwise null. "Buy nappies on Wednesday" has a day, so it stays a job. */
+function shopping(text){const t=text.trim().replace(/[.!]+$/,'');let m=t.match(/^(?:(?:please\s+)?(?:add|put|stick)\s+)?(.+?)\s+(?:to|on|onto)\s+(?:the\s+|our\s+|my\s+)?(?:shopping|grocer(?:y|ies))(?:\s+list)?$/i)||t.match(/^(?:shopping|groceries)(?:\s+list)?\s*[:,-]\s*(.+)$/i)||t.match(/^(?:we(?:'|’)?(?:re| are| have|ve)?\s+)?(?:out of|run out of|running out of|low on|running low on)\s+(.+)$/i);
+ if(m)return things(m[1]);
+ m=t.match(/^(?:(?:we|i)\s+need(?:\s+to\s+(?:buy|get))?|need(?:\s+to\s+(?:buy|get))?|buy|get|grab|pick up)\s+(.+)$/i);const rest=m?m[1]:t,o=read(rest,'2026-01-01');
+ if(o.date||o.time||o.who||o.first||!m&&VERB.test(rest)||/\b(?:for|to|with|from|at|about)\b/i.test(rest))return null;
+ const a=pieces(rest);return a.length&&a.every(p=>p.split(/\s+/).length<=5&&guess(p.trim(),!m))?things(rest):null}
+if(typeof module!=="undefined")module.exports={shopping,thing,things,guess,same,SHOPS,SECTIONS};
