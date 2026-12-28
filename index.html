@@ -9,7 +9,7 @@
 <title>Our week</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--warn:light-dark(#a23b12,#ffab85)}
+:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--less:light-dark(#007fa0,#1f9fb5);--more:light-dark(#b06a00,#c98525);--mute:light-dark(#93a39b,#7f9389);--warn:light-dark(#a23b12,#ffab85)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -43,6 +43,7 @@ header .lead{display:flex;align-items:center;gap:14px}
 footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}footer p{margin:0;color:var(--soft)}
 
 /* tiles */
+.duo{display:grid;gap:14px}
 #main{display:grid;gap:14px;align-items:start}.col{display:grid;gap:14px;align-content:start}
 .tile{background:var(--card);border-radius:18px;overflow:hidden}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px}
@@ -89,9 +90,9 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
 
-@container app (max-width:999px){.p-home .week .day:nth-child(n+4){display:none}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (max-width:999px){.p-home .col,.p-home .duo{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs]{order:2}.p-home [aria-label=Shopping]{order:3}.p-home [aria-label="Coming up"]{order:4}.p-home [aria-label=Money]{order:5}.p-home .week .day:nth-child(n+4){display:none}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
- .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
+ .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col,.duo{gap:18px}.duo{grid-template-columns:1fr 1fr}
  .p-home #main{grid-template-columns:minmax(0,1fr) clamp(350px,29cqw,500px);align-items:stretch}
  .p-home .col:first-child{grid-template-rows:1fr auto}.p-home .col:first-child .tile:first-child{display:flex;flex-direction:column}.p-home .week,.p-home .month{flex:1}.p-home .month{grid-template-rows:auto;grid-auto-rows:1fr}
  .p-home .col:last-child{grid-template-rows:1fr auto}.p-home .peek{display:none}
@@ -99,6 +100,24 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  .day{display:flex;flex-direction:column;border-bottom:0;border-inline-end:1px solid var(--line)}.day:last-child{border:0}.day>button{padding:14px 12px 12px}.num{font-size:40px}.things{padding:10px 8px}
  .month button{min-height:84px}.full .month button{min-height:112px}.tick{width:38px}.it.job>button:last-child{padding-inline-start:2px}}
 @container app (min-width:1500px){.it,.month em{font-size:17px}.jr .name{font-size:19px}.week{min-height:560px}.month button{min-height:104px}}
+
+/* money */
+.glance,.figs{margin:0;display:grid;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.glance dt,.figs dt{color:var(--soft)}.glance dd,.figs dd{margin:0}.glance .num,.figs .num{font-size:30px;margin:3px 0 4px}.glance dd:last-child,.figs dd:last-child{color:var(--soft)}
+.money b{color:var(--ink)}.say{font:700 clamp(24px,3cqw,34px)/1.12 "Bricolage Grotesque",Figtree,sans-serif;margin:4px 0 6px;max-width:24em;text-wrap:balance}.why{font-size:18px;margin:0 0 20px;color:var(--soft)}
+.figs{border-block:1px solid var(--line);padding:16px 0}
+.two{display:grid;gap:28px 48px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));margin-top:24px}.two h3{font-size:22px;margin-bottom:4px}.sub{margin:0 0 12px;color:var(--soft)}
+.key{display:flex;gap:18px;margin:0 0 6px;color:var(--soft)}.key span::before,.tip span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle;background:currentColor}.key .k1::before,.tip .k1::before{background:var(--less)}.key .k2::before,.tip .k2::before{background:var(--mute)}
+.plot{position:relative;touch-action:pan-y}.plot svg{display:block;overflow:visible}.plot text{fill:var(--soft);font-size:13px}.plot .f1,.plot circle{fill:var(--less)}.plot .f2{fill:var(--mute)}.plot .ln{fill:none;stroke:var(--less);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.plot circle{stroke:var(--card);stroke-width:2}.gr{stroke:var(--line)}.hair{stroke:var(--soft)}
+.tip{position:absolute;top:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;display:grid;gap:2px;white-space:nowrap;pointer-events:none}.tip b{color:inherit}
+.lm,.lines{list-style:none;margin:0;padding:0}.lm li{display:grid;grid-template-columns:minmax(90px,8.5em) 1fr 7em;gap:10px;align-items:center;min-height:38px}.lm b{text-align:end;white-space:nowrap}
+.dv{display:grid;grid-template-columns:1fr 1fr}.half{display:flex;height:18px}.half.l{justify-content:flex-end;border-inline-end:1px solid var(--soft)}
+.b-less{background:var(--less)}.b-more{background:var(--more)}.half i{height:18px}.half.l i{border-radius:4px 0 0 4px}.half.r i{border-radius:0 4px 4px 0}
+.lines li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);min-height:46px;padding:4px 0}.lines small{display:block;color:var(--soft);font-size:14px}.lines+.sub{margin-top:10px}
+.tg summary{display:grid;gap:6px;margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--line);list-style:none}.tg summary::-webkit-details-marker{display:none}.tg summary>span:first-child,.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}.tg small{color:var(--soft);font-weight:400;font-size:15px}.tg .lines{padding:0 0 10px 14px}
+.tr{position:relative;display:block;height:14px;border-radius:7px;background:var(--event)}.tr i{display:block;height:14px;border-radius:7px}.tr u{position:absolute;top:-4px;width:2px;height:22px;background:var(--ink)}.goal{padding:10px 0 14px;display:grid;gap:8px}
+.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.tbl th,.tbl td{text-align:end;padding:8px 6px;border-bottom:1px solid var(--line)}.tbl th:first-child,.tbl td:first-child{text-align:start}.tbl .g th{padding-top:18px;font-size:18px}
+.more{white-space:nowrap}
+@container app (max-width:599px){.lm li{grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0}.lm .dv{grid-row:2;grid-column:1/-1}}
 
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
@@ -143,5 +162,5 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="s-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="s-cancel">Cancel</button><button class="pill main">Save</button></span></div>
 </form></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="app.js"></script>
+<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="money.js"></script><script src="app.js"></script>
 </body></html>

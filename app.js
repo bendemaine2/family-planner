@@ -1,10 +1,10 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],shop=[],live=false,ready=false,problem='',copy=null,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
-try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
-const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person}))}catch{}};
-const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping'};
+let items=[],shop=[],live=false,ready=false,problem='',copy=null,fin=null,hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july;person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
+const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person,hide,july}))}catch{}};
+const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',money:'Money'};
 const mine=i=>person==='Everyone'||i.who===person||i.who==='Both'||(!who(i.who)&&i.kind==='job');
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
 const at=k=>items.filter(i=>on(i,k)&&mine(i)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
@@ -24,7 +24,7 @@ function month(){const f=day(start.slice(0,8)+'01'),mo=f.getMonth();let k=plus(k
  return`<div class="month">${h}</div>`}
 function range(){const a=day(start);if(mode==='month')return M[a.getMonth()]+' '+a.getFullYear();const b=day(plus(start,6)),s=d=>d.getDate()+' '+M[d.getMonth()].slice(0,3);return s(a)+' to '+s(b)}
 const calendar=()=>tile('calendar','Calendar',`<small>${range()}</small><div class="row ctl"><div class="seg" role="group" aria-label="Show">${['week','month'].map(m=>btn('mode',m,m==='week'?'Week':'Month','',`aria-pressed="${mode===m}"`)).join('')}</div><div class="nav">${btn('shift',-1,'‹','',`aria-label="Earlier"`)}${btn('shift',0,'Today','')}${btn('shift',1,'›','',`aria-label="Later"`)}</div></div>`,mode==='month'?month():week());
-const wide=()=>$('app').clientWidth>=1000;let was=null;new ResizeObserver(()=>{if(live&&was!==wide()){was=wide();draw()}}).observe($('app'));
+const wide=()=>$('app').clientWidth>=1000;let was=0;new ResizeObserver(()=>{const w=$('app').clientWidth;if(live&&was!==w){was=w;draw()}}).observe($('app'));
 function coming(){const from=plus(today,wide()?7:3),list=[];for(const i of items)if(i.kind==='event'&&i.date&&mine(i)&&!['7','14'].includes(i.rep)){const k=nextOf(i,from);if(k&&gap(today,k)<=120)list.push([i,k])}
  list.sort((a,b)=>a[1]<b[1]?-1:1);return tile('','Coming up','',`<div class="body">${list.length?`<ul class="soon">${list.slice(0,4).map(([i,k])=>`<li><button data-a="open" data-i="${E(i.id)}" data-d="${k}"><small>${nice(k,today)}${i.time?', '+clock(i.time):''}</small>${E(i.title)}</button></li>`).join('')}</ul>`:'<p class="empty">Nothing in the next few months.</p>'}</div>`)}
 
@@ -52,12 +52,15 @@ function shopList(){const need=shop.filter(s=>s.needed).sort((a,b)=>rank(SHOPS,a
  ${got.length?`<details open><summary>Got it (${got.length})</summary><div class="lists">${got.map(s=>buy(s)).join('')}</div></details>`:''}
  ${usual.length?`<div class="usual"><h3>The usuals</h3><p>Running low on any of these? Tap to add.</p><div class="row">${usual.map(s=>`<button class="pill" data-a="need" data-i="${E(s.id)}">+ ${E(s.name)}</button>`).join('')}</div></div>`:''}</div>`)}
 
+/* money */
+const money=()=>!fin?'':tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july));
+
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
  document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
- $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=page==='shopping';
+ $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=page==='shopping'||page==='money';
  $('note').textContent=problem;$('note').hidden=!problem;
- $('main').innerHTML=page==='home'?`<div class="col">${calendar()}${coming()}</div><div class="col">${jobs()}${shopList()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():shopList()}</div>`;
+ $('main').innerHTML=page==='home'?`<div class="col">${calendar()}<div class="duo">${coming()}${money()}</div></div><div class="col">${jobs()}${shopList()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():shopList()}</div>`;if(page==='money'&&fin&&!hide)moneyPlots(fin,july);
  document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
  $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
  if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
@@ -82,10 +85,10 @@ function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const o
  const names=out.map(o=>o.name).join(', ');return saveShop(out,'On the shopping list: '+names,async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c;
- try{[a,b,c]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status')])}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m;
+ try{[a,b,c,m]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary')])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);copy=c.data||null;ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);copy=c.data||null;fin=m.data||null;ready=true;problem='';draw()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const get=id=>items.find(i=>i.id===id);
 
@@ -95,6 +98,8 @@ const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e
 const choose=(el,list,v,blank)=>{el.innerHTML=[`<option value="">${blank}</option>`,...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i:id,d}=b.dataset;
  if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
+ if(a==='hide'){hide=!hide;keep();return draw()}
+ if(a==='july'){july=!!d;keep();return draw()}
  if(a==='mode'){mode=d;if(mode==='week'&&start.slice(0,7)===today.slice(0,7))start=today;keep();return draw()}
  if(a==='shift')return shift(+d);
  if(a==='person'){person=d;keep();return draw()}
@@ -134,7 +139,7 @@ let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;page=location.hash.slice(1) in PAGES?location.hash.slice(1)||'home':'home';show(true);hint();draw();load();
  channel=sb.channel('week');for(const table of['items','shopping'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];copy=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';show(false)}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];copy=null;fin=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
