@@ -185,17 +185,21 @@ const groceries=v=>{const l=heard(v);return l?.length&&l.every(t=>shop.some(s=>s
 function hint(){if(sorting)return;const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
  const l=groceries(v);$('read').innerHTML=l?'Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', '):'Tap Add and you can check it before it’s saved.'}
 $('q').oninput=hint;
-/* speaking instead of typing. The words land in the bar to check; nothing is added until Add is pressed. */
+/* speaking instead of typing. The words land in the bar and go to the check screen; nothing is saved until Save is pressed. */
 const Ear=self.SpeechRecognition||self.webkitSpeechRecognition,touch=matchMedia('(pointer:coarse)').matches,KEYS=touch?'tap the microphone on your keyboard and speak.':'please type it.';let ear=null;
 const listening=on=>{$('mic').setAttribute('aria-pressed',on);$('mic').setAttribute('aria-label',on?'Stop listening':'Speak instead of typing');if(on){$('q').placeholder='Listening…';$('read').textContent='Listening… tap the microphone again to stop.'}else hint()};
 function noEar(why){const r=ear;ear=null;listening(false);try{r?.abort()}catch{}$('q').focus();$('read').textContent=why+' '+KEYS[0].toUpperCase()+KEYS.slice(1)}
-$('mic').onclick=()=>{if(ear)return ear.stop();if(!Ear)return noEar('Voice doesn’t work in this browser.');
+/* Some iPhones start listening and then never answer. When that happens, go straight to the keyboard's own microphone next time, and try again in a fortnight. */
+const deaf=on=>{try{if(on===undefined)return+localStorage.getItem('ourweek-deaf')>Date.now();on?localStorage.setItem('ourweek-deaf',Date.now()+12096e5):localStorage.removeItem('ourweek-deaf')}catch{return false}};
+const useKeys=()=>{$('q').focus();$('read').textContent='Tap the microphone on your keyboard and speak. Then tap Add.'};
+$('mic').onclick=()=>{if(ear){const r=ear;try{r.stop()}catch{}setTimeout(()=>{if(ear===r)r.dead()},2500);return}if(touch&&deaf())return useKeys();if(!Ear)return noEar('Voice doesn’t work in this browser.');
  const r=ear=new Ear(),before=$('q').value.trim();let got=false;r.lang='en-AU';r.interimResults=true;$('q').blur();listening(true);
- const wait=setTimeout(()=>{if(ear===r&&!got)noEar('I couldn’t hear anything.')},9000);
- r.onresult=e=>{if(ear!==r)return;got=true;const t=spoken([...e.results].map(x=>x[0].transcript).join(' '));if(t){$('q').value=before?before+' '+t:t;hint()}};
- r.onerror=e=>{clearTimeout(wait);if(ear!==r||e.error==='aborted')return;noEar(e.error==='no-speech'?'I couldn’t hear anything.':e.error==='not-allowed'||e.error==='service-not-allowed'?'This device isn’t letting the app listen.':'Voice isn’t working just now.')};
- r.onend=()=>{clearTimeout(wait);if(ear===r){ear=null;listening(false);if(got)$('add').requestSubmit();else $('read').textContent='I didn’t catch that. Tap the microphone to try again.'}};
- try{r.start()}catch{clearTimeout(wait);noEar('Voice isn’t working just now.')}};
+ let up=false;r.onstart=()=>{up=true};r.dead=()=>{clearTimeout(wait);clearTimeout(early);if(got){ear=null;listening(false);$('add').requestSubmit();return}deaf(touch);noEar('Voice isn’t working on this device.')};
+ const early=setTimeout(()=>{if(ear===r&&!up&&!got)r.dead()},3500),wait=setTimeout(()=>{if(ear===r&&!got)r.dead()},9000);
+ r.onresult=e=>{if(ear!==r)return;got=true;deaf(false);const t=spoken([...e.results].map(x=>x[0].transcript).join(' '));if(t){$('q').value=before?before+' '+t:t;hint()}};
+ r.onerror=e=>{clearTimeout(wait);clearTimeout(early);if(ear!==r||e.error==='aborted')return;noEar(e.error==='no-speech'?'I couldn’t hear anything.':e.error==='not-allowed'||e.error==='service-not-allowed'?'This device isn’t letting the app listen.':'Voice isn’t working just now.')};
+ r.onend=()=>{clearTimeout(wait);clearTimeout(early);if(ear===r){ear=null;listening(false);if(got)$('add').requestSubmit();else $('read').textContent='I didn’t catch that. Tap the microphone to try again.'}};
+ try{r.start()}catch{clearTimeout(wait);clearTimeout(early);noEar('Voice isn’t working just now.')}};
 /* Claude works out what was meant, then the person checks it. If Claude can't be reached, the simple rules in words.js have a go. */
 const WHY={credit:'Claude’s credit has run out, so I’ve had a simpler go at this.',key:'Claude isn’t connected, so I’ve had a simpler go at this.',limit:'That’s a lot for one day, so I’ve had a simpler go at this.'};
 const toBuy=(name,amount,check='')=>{const t={name,amount,...(guess(name)||{shop:'',section:''})},k=known(t);return{buy:true,name,amount,shop:k.shop,section:k.section,check}};
