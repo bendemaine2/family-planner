@@ -44,7 +44,6 @@ header .lead{display:flex;align-items:center;gap:14px}
 footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}footer p{margin:0;color:var(--soft)}
 
 /* tiles */
-.duo{display:grid;gap:14px}
 #main{display:grid;gap:14px;align-items:start}.col{display:grid;gap:14px;align-content:start}
 .tile{background:var(--card);border-radius:18px;overflow:hidden}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px}
@@ -91,12 +90,13 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
 
-@container app (max-width:999px){.p-home .col,.p-home .duo{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs]{order:2}.p-home [aria-label=Shopping]{order:3}.p-home [aria-label=Money]{order:5}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Money]{order:5}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
- .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col,.duo{gap:18px}.duo{grid-template-columns:1fr 1fr}
+ .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
+ .p-home .ahead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;align-items:start}.p-home .tile .ahead .lists{margin:0}.p-home .ahead>.more{grid-column:1/-1;justify-self:start}
  .p-home #main{grid-template-columns:minmax(0,1fr) clamp(350px,29cqw,500px);align-items:stretch}
- .p-home .col:first-child{grid-template-rows:1fr auto}.p-home .col:first-child .tile:first-child{display:flex;flex-direction:column}.p-home .week,.p-home .month{flex:1}.p-home .month{grid-template-rows:auto;grid-auto-rows:1fr}
- .p-home .col:last-child{grid-template-rows:1fr auto}.p-home .peek{display:none}
+ .p-home .col:nth-child(2){grid-template-rows:1fr auto}.p-home .col:nth-child(2) .tile:first-child{display:flex;flex-direction:column}.p-home .week,.p-home .month{flex:1}.p-home .month{grid-template-rows:auto;grid-auto-rows:1fr}
+ .p-home .col:last-child{grid-template-rows:1fr auto auto}.p-home .peek{display:none}
  .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:430px}.full .week{min-height:620px}
  .day{display:flex;flex-direction:column;border-bottom:0;border-inline-end:1px solid var(--line)}.day:last-child{border:0}.day>button{padding:14px 12px 12px}.num{font-size:40px}.things{padding:10px 8px}
  .month button{min-height:84px}.full .month button{min-height:112px}.tick{width:38px}.it.job>button:last-child{padding-inline-start:2px}}
@@ -124,6 +124,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .b-go{background:var(--today)}.hd{font-size:22px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd+.sub{margin-top:-6px}
 .cd{display:grid;justify-items:center;align-content:center;flex:none;width:76px;min-height:66px;border-radius:14px;background:var(--today);color:#fff;font-size:14px;font-weight:600;line-height:1.1}.cd .num{font-size:30px}
 .count{list-style:none;margin:0;padding:0;display:grid;gap:10px}.count button{display:flex;align-items:center;gap:14px;width:100%;font-weight:600;font-size:17px;line-height:1.25}.count small{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.ahead .count+.lists,.ahead .lists+.lists{margin-top:16px}.two.ahead .lists{display:block;margin:0}.p-home .ahead .soon{grid-template-columns:1fr}
 .bc{display:flex;gap:16px;width:100%;padding:14px;border-radius:16px;background:var(--bg);align-items:flex-start}.bt{flex:1;display:grid;gap:6px}.bn{font:700 20px/1.15 "Bricolage Grotesque",Figtree,sans-serif}.bd{color:var(--soft);margin:0}
 .hero{padding:22px;gap:24px;align-items:center;background:var(--today);color:#fff}.hero .bd{color:#e3efe8}.hero .bn{font-size:clamp(26px,3.4cqw,40px)}.hero .cd{width:130px;min-height:116px;background:#fff;color:#15241d;font-size:18px}.hero .cd .num{font-size:60px}.hero .tr{background:#ffffff40;max-width:420px}.hero .b-go{background:#fff}
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
@@ -133,7 +134,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .strip{display:grid;gap:10px;padding:12px 16px 14px;grid-column:1/-1}.strip h2{font-size:26px}.strip h2 button{display:flex;align-items:center;gap:10px;min-height:44px}.strip h2 svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .strip ul{list-style:none;margin:0;padding:0;display:grid;gap:12px 24px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.strip li button{display:grid;gap:6px;width:100%}.gn{font-weight:600;line-height:1.2}.strip small{color:var(--soft);font-size:15px}.strip .tr,.strip .tr i{height:10px}
 #p-when{margin:-6px 0 8px;font-weight:600;color:var(--soft)}#p-notes{margin:0 0 8px;color:var(--soft)}#p-add{margin-top:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Looking forward"]{order:4}}
+@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Coming up"]{order:2}}
 @container app (max-width:599px){.hero{flex-direction:column;align-items:flex-start;gap:16px}}
 @container app (min-width:1000px){.strip{grid-template-columns:auto 1fr;align-items:center;gap:32px}}
 
