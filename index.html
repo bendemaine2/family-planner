@@ -27,7 +27,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;ba
 /* signing in */
 #login{min-height:100dvh;display:grid;place-items:center;padding:24px}#login form{width:min(380px,100%);display:grid;gap:14px}
 #login label{display:grid;gap:4px;font-weight:600}#login input{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:8px 14px;font-size:17px;font-weight:400}
-#login .pill{min-height:50px;margin-top:4px}#bad{color:var(--warn);margin:0;min-height:22px}
+#login .ck{display:flex;font-weight:500}#login .ck input{min-height:0}#login .pill{min-height:50px;margin-top:4px}#bad{color:var(--warn);margin:0;min-height:22px}
 
 /* the top of every page */
 #app{container:app/inline-size}
@@ -149,15 +149,16 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 #toast{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:5}#toast button{min-height:44px;padding:0 14px;font-weight:700;text-decoration:underline}
 </style></head><body>
 <section id="login" hidden><form id="in"><h1>Our week</h1>
-<label>Email<input id="mail" type="email" autocomplete="username" required></label>
-<label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
+<label>Email<input id="mail" type="email" autocapitalize="none" autocomplete="username" required></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+<label class="ck"><input id="see" type="checkbox">Show password</label>
 <button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
 <div id="app" hidden><div class="wrap">
 <header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div><div class="seg" id="people" role="group" aria-label="Whose"></div></header>
 <div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button type="button" id="mic" aria-pressed="false" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="pill" id="go">Add</button></form><p id="read" aria-live="polite"></p></div>
 <p id="note" role="status" hidden></p>
 <main id="main"></main>
-<footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><button class="pill" id="out">Sign out</button></footer>
+<footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><span class="row"><button class="pill" id="newpass">Change password</button><button class="pill" id="out">Sign out</button></span></footer>
 </div></div>
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
@@ -173,6 +174,9 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="skip">Skip this one</button><button type="button" class="pill" id="cancel">Cancel</button><button class="pill main">Save</button></span></div>
 </form></dialog>
 <dialog id="chk" aria-labelledby="c-h"><h2 id="c-h">Is this right?</h2><p id="c-note" role="status"></p><div id="c-list"></div><p class="sub">Tap anything to change it.</p><div class="row" style="justify-content:space-between"><button class="pill" id="c-back">Go back</button><button class="pill main" id="c-save">Save</button></div></dialog>
+<dialog id="passd" aria-labelledby="w-h"><h2 id="w-h">Change password</h2><form id="wf" method="dialog"><p class="w sub" id="w-who"></p><label class="w">New password<input id="w-new" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" maxlength="72" required></label>
+<label class="w ck"><input id="w-see" type="checkbox">Show password</label><p class="w" id="w-bad" role="alert" style="margin:0;color:var(--warn)"></p>
+<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="w-cancel">Cancel</button><button class="pill main" id="w-save">Save</button></div></form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>

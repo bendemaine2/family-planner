@@ -232,6 +232,12 @@ function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(chann
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
+for(const[box,field]of[['see','pass'],['w-see','w-new']])$(box).onchange=()=>{$(field).type=$(box).checked?'text':'password'};
+$('newpass').onclick=async()=>{$('w-new').value='';$('w-bad').textContent='';$('w-see').checked=false;$('w-new').type='password';const{data}=await sb.auth.getSession();$('w-who').textContent='For '+(data.session?.user.email||'this sign-in')+'. At least 8 characters.';$('passd').showModal()};
+$('w-cancel').onclick=()=>$('passd').close();
+$('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let error;try{({error}=await sb.auth.updateUser({password:$('w-new').value}))}catch(x){error=x}$('w-save').disabled=false;
+ if(error)return $('w-bad').textContent={same_password:'That’s already your password, so you can sign in with it.',weak_password:'That one’s too easy to guess. Try something longer.',reauthentication_needed:'Please sign out, sign in again, then change it.'}[error.code]||'That didn’t save. Please try again.';
+ $('w-new').value='';$('passd').close();toast('Password changed. Use the new one on your other devices.')};
 /* phones pause pages in the background, so catch up on return */
 for(const[t,ev]of[[document,'visibilitychange'],[window,'online'],[window,'pageshow']])t.addEventListener(ev,()=>{if(live&&!document.hidden)soon()});
 setInterval(()=>{if(live&&!document.hidden)soon()},300000);
