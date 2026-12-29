@@ -116,23 +116,26 @@ const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const get=id=>items.find(i=>i.id===id);
 
 /* taps */
-function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':i.date?'Add to '+nice(i.date,today):'Add something big';for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes,until:i.until}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('e-big').checked=!!i.big;$('e-part').innerHTML='<option value="">Nothing in particular</option>'+[...bigs().map(x=>[x[0].id,x[0].title]),...goals.filter(g=>g.kind==='jobs').map(g=>[g.id,g.name])].map(([v,t])=>`<option value="${E(v)}">${E(t)}</option>`).join('');$('e-part').value=i.part||'';kindOf();$('dayd').close();$('pland').close();$('dlg').showModal();if(!i.id)$('e-title').focus()}
+/* iPhones only show the keyboard when a tap moves into a box. If the box already has the cursor, the tap does nothing, so on touch screens don't put it there first, and if it is stuck, step out and back in. */
+const touch=matchMedia('(pointer:coarse)').matches,pop=id=>{$(id).showModal();if(touch)document.activeElement?.blur()};
+document.addEventListener('touchend',e=>{const t=e.target.closest?.('textarea,input:not([type]),input[type=text],input[type=email],input[type=password],input[type=number]'),v=self.visualViewport;if(t&&t===document.activeElement&&!t.readOnly&&v&&v.scale<1.05&&v.height>innerHeight*.85){t.blur();t.focus({preventScroll:true})}});
+function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':i.date?'Add to '+nice(i.date,today):'Add something big';for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes,until:i.until}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('e-big').checked=!!i.big;$('e-part').innerHTML='<option value="">Nothing in particular</option>'+[...bigs().map(x=>[x[0].id,x[0].title]),...goals.filter(g=>g.kind==='jobs').map(g=>[g.id,g.name])].map(([v,t])=>`<option value="${E(v)}">${E(t)}</option>`).join('');$('e-part').value=i.part||'';kindOf();$('dayd').close();$('pland').close();pop('dlg');if(!i.id&&!i.title)$('e-title').focus()}
 const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e-who').value,date:$('e-date').value,rep:$('e-date').value?$('e-rep').value:'',time:$('e-date').value?$('e-time').value:'',end:$('e-date').value&&$('e-time').value?$('e-end').value:'',first:$('e-kind').value==='job'&&$('e-first').checked,notes:$('e-notes').value.trim(),until:$('e-date').value?$('e-until').value:'',big:$('e-kind').value==='event'&&$('e-big').checked,part:$('e-kind').value==='job'?$('e-part').value:''});
 const kindOf=()=>{const j=$('e-kind').value==='job';$('fl').hidden=$('pl').hidden=!j;$('bl').hidden=$('ul').hidden=j};
-function openThing(s){editing=s;$('s-del').hidden=!s.id;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;$('shd').showModal()}
+function openThing(s){editing=s;$('s-del').hidden=!s.id;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;pop('shd')}
 const choose=(el,list,v,blank)=>{el.innerHTML=[`<option value="">${blank}</option>`,...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i:id,d}=b.dataset;
  if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
- if(a==='targets'){for(const g of GROUPS)$('t-'+g).value=targets[g]||'';return $('targd').showModal()}
+ if(a==='targets'){for(const g of GROUPS)$('t-'+g).value=targets[g]||'';return pop('targd')}
  if(a==='hide'){hide=!hide;keep();return draw()}
  if(a==='july'){july=!!d;keep();return draw()}
  if(a==='mode'){mode=d;if(mode==='week'&&start.slice(0,7)===today.slice(0,7))start=today;keep();return draw()}
  if(a==='shift')return shift(+d);
  if(a==='person'){person=d;keep();return draw()}
- if(a==='day'){shown=d;$('d-h').textContent=full(d);draw();return $('dayd').showModal()}
+ if(a==='day'){shown=d;$('d-h').textContent=full(d);draw();return pop('dayd')}
  if(a==='shop'){at_shop=d;return page==='shopping'?draw():go('shopping')}
  if(a==='newbig')return openEd({title:'',kind:'event',big:true,date:''});
- if(a==='plan'){plan=id;drawPlan();if(!$('pland').open)$('pland').showModal();return}
+ if(a==='plan'){plan=id;drawPlan();if(!$('pland').open)pop('pland');return}
  if(a==='goal')return openGoal(goals.find(g=>g.id===id));
  if(a==='step'){const g=goals.find(x=>x.id===id);return g.kind==='$'?openGoal(g,true):saveGoal({...g,have:g.have+1},'Nice one: '+g.name,()=>saveGoal(g))}
  const s=shop.find(x=>x.id===id);
@@ -157,7 +160,7 @@ $('p-add').onsubmit=e=>{e.preventDefault();const v=$('p-new').value.trim();if(!v
 const linkGoals=()=>{if(!fin)return;fin.target=targets;fin.goals=goals.filter(g=>g.kind==='$').map(g=>({name:g.name,saved:g.have,goal:g.want}))};
 async function saveGoal(g,msg,back){goals=put(goals,g);linkGoals();draw();busy++;const{error}=await sb.from('goals').upsert(g);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
 const goalKind=()=>{$('g-nums').hidden=$('g-kind').value==='jobs';$('g-want').required=$('g-kind').value!=='jobs'};
-function openGoal(g,money){editing=g||{};$('g-h').textContent=g?'Change this goal':'Add a goal';for(const[f,v]of Object.entries({name:g?.name,kind:g?.kind||'n',who:who(g?.who),have:g?.have??0,want:g?.want||'',by:g?.by,notes:g?.notes}))$('g-'+f).value=v??'';$('g-del').hidden=!g;goalKind();$('goald').showModal();if(money){$('g-have').focus();$('g-have').select()}}
+function openGoal(g,money){editing=g||{};$('g-h').textContent=g?'Change this goal':'Add a goal';for(const[f,v]of Object.entries({name:g?.name,kind:g?.kind||'n',who:who(g?.who),have:g?.have??0,want:g?.want||'',by:g?.by,notes:g?.notes}))$('g-'+f).value=v??'';$('g-del').hidden=!g;goalKind();pop('goald');if(money){$('g-have').focus();$('g-have').select()}}
 $('t-cancel').onclick=()=>$('targd').close();
 $('tf').onsubmit=async e=>{e.preventDefault();const set=GROUPS.map(id=>({id,amount:+$('t-'+id).value||0})),keep_=set.filter(x=>x.amount>0),gone=set.filter(x=>!x.amount).map(x=>x.id);busy++;
  const got=[keep_.length&&await sb.from('money_targets').upsert(keep_),gone.length&&await sb.from('money_targets').delete().in('id',gone)];busy--;if(got.some(x=>x&&x.error)){toast('That didn’t save. Please try again.');return load()}
@@ -186,7 +189,7 @@ function hint(){if(sorting)return;const v=$('q').value.trim();$('q').placeholder
  const l=groceries(v);$('read').innerHTML=l?'Shopping: '+l.map(t=>`<b>${E(t.name)}</b> (${E(place(known(t)))})`).join(', '):'Tap Add and you can check it before it’s saved.'}
 $('q').oninput=hint;
 /* speaking instead of typing. The words land in the bar and go to the check screen; nothing is saved until Save is pressed. */
-const Ear=self.SpeechRecognition||self.webkitSpeechRecognition,touch=matchMedia('(pointer:coarse)').matches,KEYS=touch?'tap the microphone on your keyboard and speak.':'please type it.';let ear=null;
+const Ear=self.SpeechRecognition||self.webkitSpeechRecognition,KEYS=touch?'tap the microphone on your keyboard and speak.':'please type it.';let ear=null;
 const listening=on=>{$('mic').setAttribute('aria-pressed',on);$('mic').setAttribute('aria-label',on?'Stop listening':'Speak instead of typing');if(on){$('q').placeholder='Listening…';$('read').textContent='Listening… tap the microphone again to stop.'}else hint()};
 function noEar(why){const r=ear;ear=null;listening(false);try{r?.abort()}catch{}$('q').focus();$('read').textContent=why+' '+KEYS[0].toUpperCase()+KEYS.slice(1)}
 /* Some iPhones start listening and then never answer. When that happens, go straight to the keyboard's own microphone next time, and try again in a fortnight. */
@@ -208,12 +211,12 @@ async function meaning(v){let r;try{r=await Promise.race([sb.functions.invoke('r
  const d=r&&!r.error&&r.data;if(d?.ok)return{note:d.reply||'',list:d.items.map(({type,...i})=>type==='shopping'?toBuy(i.title,i.amount,i.check):{...i,kind:type})};
  return{note:(WHY[d?.reason]||'I couldn’t reach Claude, so I’ve had a simpler go at this.')+' Please check it.',list:roughly(v)}}
 let drafts=[],fixing=-1,sorting=false,words='';
-const thinking=on=>{sorting=on;$('go').disabled=on;$('go').textContent=on?'Sorting…':'Add';$('q').readOnly=on;$('mic').disabled=on;if(on)$('read').textContent='Working out what you mean…';else hint()};
+const thinking=on=>{sorting=on;$('go').disabled=on;$('go').textContent=on?'Sorting…':'Add';$('mic').disabled=on;if(on)$('read').textContent='Working out what you mean…';else hint()};
 $('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v||sorting)return;const l=groceries(v);
  if(l){const a=await addShop(l);if(a){$('q').value='';hint();toast('On the shopping list: '+a.names,a.undo)}return}
- thinking(true);const m=await meaning(v);if(!live)return;thinking(false);
+ $('q').blur();thinking(true);const m=await meaning(v);if(!live)return;thinking(false);if($('q').value.trim()!==v)return; /* they've changed it since */
  if(!m.list.length){$('read').textContent=m.note||'I couldn’t make anything of that. Try saying it another way.';return}
- words=v;drafts=m.list.map(d=>({...d,id:crypto.randomUUID()}));$('c-note').textContent=m.note;drawDrafts();$('q').blur();$('chk').showModal()};
+ words=v;drafts=m.list.map(d=>({...d,id:crypto.randomUUID()}));$('c-note').textContent=m.note;drawDrafts();pop('chk')};
 function drawDrafts(){$('c-list').innerHTML=drafts.map((d,n)=>`<div class="jr"><button class="name" data-a="fix" data-d="${n}"><span class="t">${E(d.buy?d.name:d.title)}</span><small>${E(d.buy?['Shopping',d.amount,place(d)].filter(Boolean).join(' · '):said({...d,who:d.kind==='job'?' ':d.who}).replace(' ·  ',''))}</small>${d.notes?`<small>${E(d.notes)}</small>`:''}${d.check?`<small class="ck2">${E(d.check)}</small>`:''}</button>${d.kind==='job'?`<button class="who ${who(d.who)||'none'}" data-a="dwho" data-d="${n}" aria-label="${E(d.title)}: ${who(d.who)||'nobody yet'}. Change who">${who(d.who)||'Who?'}</button>`:''}<button class="x" data-a="drop" data-d="${n}" aria-label="Leave out: ${E(d.buy?d.name:d.title)}">×</button></div>`).join('');$('c-save').textContent=drafts.length>1?`Save all ${drafts.length}`:'Save'}
 function fix(n){const d=drafts[n];if(d.buy)openThing({...d,id:''});else{openEd({...d,id:''});$('dh').textContent='Change this'}fixing=n}
 function fixed(v){drafts[fixing]={...drafts[fixing],...v,check:''};drawDrafts()}
@@ -237,7 +240,7 @@ sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
 for(const[box,field]of[['see','pass'],['w-see','w-new']])$(box).onchange=()=>{$(field).type=$(box).checked?'text':'password'};
-$('newpass').onclick=async()=>{$('w-new').value='';$('w-bad').textContent='';$('w-see').checked=false;$('w-new').type='password';const{data}=await sb.auth.getSession();$('w-who').textContent='For '+(data.session?.user.email||'this sign-in')+'. At least 8 characters.';$('passd').showModal()};
+$('newpass').onclick=async()=>{$('w-new').value='';$('w-bad').textContent='';$('w-see').checked=false;$('w-new').type='password';const{data}=await sb.auth.getSession();$('w-who').textContent='For '+(data.session?.user.email||'this sign-in')+'. At least 8 characters.';pop('passd')};
 $('w-cancel').onclick=()=>$('passd').close();
 $('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let error;try{({error}=await sb.auth.updateUser({password:$('w-new').value}))}catch(x){error=x}$('w-save').disabled=false;
  if(error)return $('w-bad').textContent={same_password:'That’s already your password, so you can sign in with it.',weak_password:'That one’s too easy to guess. Try something longer.',reauthentication_needed:'Please sign out, sign in again, then change it.'}[error.code]||'That didn’t save. Please try again.';
@@ -249,6 +252,6 @@ setInterval(()=>{if(live&&!document.hidden)soon()},300000);
 /* suggestions for the app */
 const STAGE={new:'New',doing:'Being worked on',done:'Done',no:'Not doing'};
 async function ideas(){const{data,error}=await sb.from('ideas').select('id,idea,status').order('created_at',{ascending:false}).limit(30);$('i-list').innerHTML=error?'<li>Couldn’t load earlier suggestions.</li>':data.map(x=>`<li>${E(x.idea)}<small>${STAGE[x.status]||''}</small></li>`).join('')}
-$('suggest').onclick=()=>{$('idea').showModal();ideas()};$('i-close').onclick=()=>$('idea').close();
+$('suggest').onclick=()=>{pop('idea');ideas()};$('i-close').onclick=()=>$('idea').close();
 $('idf').onsubmit=async e=>{e.preventDefault();const idea=$('i-text').value.trim();if(!idea)return;const{error}=await sb.from('ideas').insert({idea});if(error)return toast('That didn’t send. Please try again.');$('i-text').value='';$('idea').close();toast('Thanks, that’s on the list.')};
 }
