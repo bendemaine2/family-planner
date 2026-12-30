@@ -1,6 +1,6 @@
 """Runs the real page in a browser against a pretend database (fake.js). Nothing here touches the live app.
    Needs: pip install playwright. Run from anywhere: python3 tests/app.py [--shots FOLDER]"""
-import http.server, json, os, sys, threading
+import base64, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +43,11 @@ def add(g, text): g.fill('#q', text); g.click('#go')
 def rows(g, table): return g.evaluate("async t=>(await supabase.createClient().from(t).select().range()).data", table)
 def is_open(g, id): return g.evaluate("i=>document.getElementById(i).open", id)
 def cursor(g): return g.evaluate("document.activeElement.id")
+def until(g, js):  # the page's own security rules stop playwright's wait_for_function
+    for _ in range(60):
+        if g.evaluate(js): return
+        g.wait_for_timeout(50)
+    raise AssertionError('never happened: ' + js)
 def fits(g): return g.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('section.tile,.ahead')].every(t=>t.scrollWidth<=t.clientWidth+1)")
 
 def home(b):
@@ -51,7 +56,7 @@ def home(b):
         assert g.locator('.p-home .day:visible').count() == 7
         assert [t.split('\n')[0] for t in g.locator('section[aria-label="Coming up"] h3').all_inner_texts()] == ['On the way', 'To think about']
         if SHOTS: g.screenshot(path=f'{SHOTS}/{name}.png', full_page=True)
-        for p in ['looking', 'goals', 'jobs', 'shopping', 'calendar', 'money']:
+        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money']:
             g.locator(f'[data-a=page][data-d={p}]').first.click(); g.wait_for_timeout(60); assert fits(g), (name, p)
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{p}.png', full_page=True)
             g.click('#home')
@@ -100,9 +105,40 @@ def passwords(b):
     assert 'already your password' in g.inner_text('#w-bad'); g.evaluate('self.__pwError=null'); g.click('#w-save'); g.wait_for_timeout(60); assert not is_open(g, 'passd')
     g = open_page(b, before='self.__auth=null;'); g.wait_for_selector('#login:not([hidden])'); g.fill('#pass', 'x'); g.check('#see'); assert g.get_attribute('#pass', 'type') == 'text'; assert not g.locator('#app').is_visible()
 
+def meals(b):
+    g = ready(open_page(b)); snap = lambda n: SHOTS and g.screenshot(path=f'{SHOTS}/meals-{n}.png'); amount = lambda n: next((r['amount'], r['shop']) for r in rows(g, 'shopping') if r['name'] == n and r['needed'])
+    assert 'Beef tacos' in g.inner_text('section[aria-label=Meals]'); g.click('[data-a=page][data-d=meals]'); snap('page')
+    # shopping for the week: amounts added up, nothing ticked to begin with
+    g.click('[data-a=shopweek]'); g.wait_for_selector('#needd[open]'); assert g.is_disabled('#n-save') and g.locator('#n-list .on').count() == 0
+    assert '3 · Beef tacos and Lentil soup' in g.inner_text('#n-list') and 'Already on the list (500g)' in g.inner_text('#n-list') and '3 tsp' in g.inner_text('#n-list')
+    for n in ['Mince', 'Onions', 'Red lentils']: g.click(f'#n-list .name:has-text("{n}")')
+    snap('need'); assert g.inner_text('#n-save') == 'Add 3 to the list'; g.click('#n-save'); g.wait_for_timeout(100)
+    assert not is_open(g, 'needd') and amount('Mince') == ('1000g', 'Aldi') and amount('Onions') == ('3', 'Aldi') and amount('Red lentils') == ('300g', 'Woolworths')
+    g.click('#toast button'); g.wait_for_timeout(100); assert amount('Mince')[0] == '500g' and not [r for r in rows(g, 'shopping') if r['name'] == 'Red lentils']
+    # just the recipes they pick
+    g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
+    # a dinner for a day, from the list, typed, and from the recipe itself
+    g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
+    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#k-day') == '2027-01-01'; g.select_option('#k-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#k-close')
+    assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
+    g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#k-close')
+    # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
+    pic = lambda w, h: dict(name='s.png', mimeType='image/png', buffer=base64.b64decode(g.evaluate("([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.toDataURL().split(',')[1]}", [w, h])))
+    got = dict(name='Pea risotto', serves='4', method='Fry the onion.\nStir in the rice.', note='', ingredients=[dict(name='Arborio rice', amount='300g', shop='Harris Farm', section='Pantry', staple=False), dict(name='Salt', amount='', shop='Woolworths', section='Pantry', staple=True)])
+    g.click('[data-a=newrec]'); g.evaluate('self.__fn=()=>({data:%s,error:null});0' % json.dumps(dict(ok=True, recipe=got))); g.set_input_files('#r-file', [pic(1179, 2556), pic(1179, 5000)]); until(g, "document.getElementById('r-name').value")
+    assert g.evaluate("[__to,__sent.images.length,__sent.images.every(i=>i.startsWith('/9j/'))]") == ['recipe', 4, True] and g.input_value('#r-ing') == 'Arborio rice, 300g\nSalt'; snap('read')
+    g.evaluate("self.__fn=()=>({data:{ok:false,reason:'credit'}});0"); g.set_input_files('#r-file', [pic(300, 300)]); until(g, "document.getElementById('r-note').textContent.includes('credit')"); assert g.input_value('#r-name') == 'Pea risotto'
+    g.fill('#r-ing', 'Arborio rice, 350g\nSalt\n2 lemons'); g.click('#r-save'); g.wait_for_timeout(100); r = next(r for r in rows(g, 'recipes') if r['name'] == 'Pea risotto')
+    assert [(i['name'], i['amount'], i['shop'], i['staple']) for i in r['ingredients']] == [('Arborio rice', '350g', 'Harris Farm', False), ('Salt', '', 'Woolworths', True), ('Lemons', '2', '', False)]
+    # deleting one keeps the dinner's name, and undo puts it all back
+    g.click('[data-a=cook][data-i=r1]'); g.click('#k-edit'); assert not g.locator('#r-shots').is_visible(); g.click('#r-del'); g.wait_for_timeout(80); assert 'Beef tacos' in g.inner_text('[data-a=dinner] >> nth=0') and g.locator('[data-a=cook][data-i=r1]').count() == 0
+    g.click('#toast button'); g.wait_for_timeout(100); assert g.locator('[data-a=cook][data-i=r1]').count() == 1 and next(m for m in rows(g, 'meals') if m['id'] == '2026-12-29')['recipe'] == 'r1'
+    assert fits(g) and not g.problems, g.problems
+
 with sync_playwright() as p:
-    b = p.chromium.launch(); bad = 0
-    for t in [home, empty, check_screen, shops, microphone, passwords]:
+    b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
+    for t in [home, empty, check_screen, shops, microphone, passwords, meals]:
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
     b.close()

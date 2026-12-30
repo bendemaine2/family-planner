@@ -1,10 +1,10 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],shop=[],goals=[],plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
 try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july;person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
 const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person,hide,july}))}catch{}};
-const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',money:'Money',looking:'Coming up',goals:'Goals'};
+const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',looking:'Coming up',goals:'Goals'};
 const mine=i=>person==='Everyone'||i.who===person||i.who==='Both'||(!who(i.who)&&i.kind==='job');
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
 const at=k=>items.filter(i=>on(i,k)&&mine(i)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
@@ -82,15 +82,24 @@ function shopList(){const need=shop.filter(s=>s.needed).sort((a,b)=>rank(SHOPS,a
  ${got.length?`<details open><summary>Got it (${got.length})</summary><div class="lists">${got.map(s=>buy(s)).join('')}</div></details>`:''}
  ${usual.length?`<div class="usual"><h3>The usuals</h3><p>Running low on any of these? Tap to add.</p><div class="row">${usual.map(s=>`<button class="pill" data-a="need" data-i="${E(s.id)}">+ ${E(s.name)}</button>`).join('')}</div></div>`:''}</div>`)}
 
+/* meals: one dinner a day, and the recipes to choose from */
+const recipe=id=>recipes.find(r=>r.id===id),dinner=k=>meals.find(m=>m.id===k),dish=m=>recipe(m?.recipe)?.name||m?.title||'',night=k=>k===today?'Tonight':nice(k,today)[0].toUpperCase()+nice(k,today).slice(1);
+const nights=()=>[...Array(7)].map((_,n)=>plus(today,n)),cooking=()=>[...new Set(nights().map(k=>recipe(dinner(k)?.recipe)).filter(r=>r?.ingredients.length))];
+const dinnerRow=(k,side)=>{const m=dinner(k),n=dish(m);return`<div class="jr"><button class="name ${n?'':'no'}" data-a="dinner" data-d="${k}"><span class="t">${E(n)||(ready?'Nothing planned':'Opening…')}</span><small>${night(k)}</small></button>${side?btn('night',k,n?'Change':'Choose','side',`aria-label="${n?'Change':'Choose'} dinner: ${night(k)}"`):''}</div>`};
+function mealPage(){if(page==='home')return tile('meals','Meals','',`<div class="body">${nights().slice(0,2).map(k=>dinnerRow(k)).join('')}${btn('page','meals','Plan the week','more')}</div>`);
+ const l=[...recipes].sort((a,b)=>a.name.localeCompare(b.name)),c=cooking(),p=l.filter(r=>picked.has(r.id));
+ return tile('meals','Meals',btn('newrec','','Add a recipe','pill main'),`<div class="body"><div class="two meals"><div><h3>Dinners</h3>${nights().map(k=>dinnerRow(k,true)).join('')}${c.length?btn('shopweek','','Shop for these dinners','pill main'):''}</div>
+ <div><h3>Recipes</h3>${l.length?`<p class="sub">Tick the ones you want to shop for, or tap a name to open it.</p>${l.map(r=>`<div class="jr ${picked.has(r.id)?'on':''}"><button class="tick" data-a="pick" data-i="${E(r.id)}" aria-pressed="${picked.has(r.id)}" aria-label="Shop for ${E(r.name)}"><i></i></button><button class="name" data-a="cook" data-i="${E(r.id)}"><span class="t">${E(r.name)}</span>${r.serves?`<small>Serves ${E(r.serves)}</small>`:''}</button></div>`).join('')}${p.length?btn('shoppicked','',`Shop for ${p.length===1?'this recipe':p.length+' recipes'}`,'pill main'):''}`:`<p class="empty">${ready?'No recipes yet. Take a screenshot of one you like, then tap Add a recipe.':'Opening…'}</p>`}</div></div></div>`)}
+
 /* money */
 const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july));
 
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
  document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
- $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=page==='shopping'||page==='money';
+ $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=page==='shopping'||page==='meals'||page==='money';
  $('note').textContent=problem;$('note').hidden=!problem;
- $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}${looking()}</div><div class="col">${jobs()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='looking'?looking():page==='goals'?goalPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
+ $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}${looking()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='looking'?looking():page==='goals'?goalPage():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
  document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
  $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
  if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
@@ -116,10 +125,10 @@ function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const o
  const names=out.map(o=>`${o.name} (${place(o)})`).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t;
- try{[a,b,c,m,o,t]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount'))])}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,rc,ml;
+ try{[a,b,c,m,o,t,rc,ml]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today))])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const get=id=>items.find(i=>i.id===id);
 
@@ -150,6 +159,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='buy'&&s)return saveShop([{...s,needed:!s.needed,bought:s.needed?new Date().toISOString():'',amount:s.amount}],s.needed?'Got it: '+s.name:'',s.needed?()=>saveShop([s]):null);
  if(a==='need'&&s)return saveShop([{...s,needed:true,amount:'',bought:''}]);
  if(a==='thing'&&s)return openThing(s);
+ if(a==='dinner'){const x=recipe(dinner(d)?.recipe);return x?openCook(x):openNight(d)}
+ if(a==='night')return openNight(d);
+ if(a==='cook')return openCook(recipe(id));
+ if(a==='newrec')return openRecipe();
+ if(a==='pick'){picked.has(id)?picked.delete(id):picked.add(id);return draw()}
+ if(a==='shopweek')return openNeed(cooking());
+ if(a==='shoppicked')return openNeed(recipes.filter(r=>picked.has(r.id)));
+ if(a==='want'){wants[+d].on=!wants[+d].on;return drawNeed()}
+ if(a==='serve')return setNight(nightFor,recipe(id)).then(ok=>ok&&$('nightd').close());
  if(a==='fix')return fix(+d);
  if(a==='drop'){drafts.splice(+d,1);return drafts.length?drawDrafts():$('chk').close()}
  if(a==='dwho'){const o=['',...P],x=drafts[+d];x.who=o[(o.indexOf(who(x.who))+1)%4];return drawDrafts()}
@@ -185,6 +203,52 @@ $('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;
 $('s-cancel').onclick=()=>$('shd').close();
 $('s-del').onclick=async()=>{const s=editing;$('shd').close();if(await dropShop([s.id]))toast('Deleted “'+s.name+'”',()=>saveShop([s]))};
 $('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(fixing>=0){fixed({name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,chosen:drafts[fixing].chosen||$('s-shop').value!==drafts[fixing].shop,section:$('s-section').value,usual:$('s-usual').checked});return $('shd').close()}if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),chosen:old.chosen||$('s-shop').value!==place(old),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
+
+/* meals: choosing a dinner */
+let nightFor='',cook='',wants=[],reading=0,shots=[],sections=[];
+async function keepMeal(k,m){meals=m?put(meals,m):meals.filter(x=>x.id!==k);draw();busy++;const{error}=m?await sb.from('meals').upsert(m):await sb.from('meals').delete().eq('id',k);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}return true}
+async function setNight(k,r,title=''){const was=dinner(k),m=r||title?{id:k,recipe:r?.id||null,title:r?.name||title}:null;if(!m&&!was)return true;if(!await keepMeal(k,m))return false;toast(m?`${night(k)}: ${m.title}`:`${night(k)}: nothing planned`,()=>keepMeal(k,was));return true}
+function openNight(k){nightFor=k;const m=dinner(k);$('m-h').textContent=k===today?'Dinner tonight':'Dinner '+nice(k,today);$('m-text').value=m&&!recipe(m.recipe)?m.title:'';$('m-none').hidden=!m;
+ $('m-list').innerHTML=[...recipes].sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<div class="jr"><button class="name" data-a="serve" data-i="${E(r.id)}"><span class="t">${E(r.name)}</span>${m?.recipe===r.id?'<small>Chosen</small>':''}</button></div>`).join('')||'<p class="empty">Recipes you add will be here to choose from.</p>';pop('nightd')}
+$('m-close').onclick=()=>$('nightd').close();$('m-none').onclick=async()=>{if(await setNight(nightFor))$('nightd').close()};
+$('mf').onsubmit=async e=>{e.preventDefault();const v=$('m-text').value.trim();if(v&&await setNight(nightFor,recipes.find(r=>r.name.toLowerCase()===v.toLowerCase()),v))$('nightd').close()};
+/* one recipe */
+function openCook(r){if(!r)return;cook=r.id;$('k-h').textContent=r.name;$('k-serves').textContent=r.serves?'Serves '+r.serves:'';$('k-serves').hidden=!r.serves;$('k-ing').innerHTML=r.ingredients.map(i=>`<li>${E(i.name)}<b>${E(i.amount)}</b></li>`).join('')||'<li>None yet</li>';$('k-shop').hidden=!r.ingredients.length;
+ const steps=r.method.split('\n').filter(Boolean);$('k-steps').hidden=!steps.length;$('k-how').innerHTML=steps.map(x=>`<li>${E(x)}</li>`).join('');
+ const on=nights().find(k=>dinner(k)?.recipe===r.id);$('k-day').innerHTML='<option value="">Choose a day</option>'+nights().map(k=>{const n=dish(dinner(k));return`<option value="${k}">${night(k)}${n&&dinner(k).recipe!==r.id?' (instead of '+E(n)+')':''}</option>`}).join('');$('k-day').value=on||'';pop('cookd')}
+$('k-day').onchange=async()=>{const k=$('k-day').value;if(k)await setNight(k,recipe(cook))};
+$('k-close').onclick=()=>$('cookd').close();$('k-shop').onclick=()=>{$('cookd').close();openNeed([recipe(cook)].filter(Boolean))};$('k-edit').onclick=()=>{$('cookd').close();openRecipe(recipe(cook))};
+/* adding or changing one. Screenshots are read by Claude and fill in the boxes; nothing is saved until Save, and the pictures aren't kept. */
+const fill=r=>{sections=r.ingredients;$('r-name').value=r.name;$('r-serves').value=r.serves;$('r-ing').value=toLines(r.ingredients);$('r-how').value=r.method};
+const readingNow=on=>{$('r-shots').disabled=$('r-save').disabled=on;$('r-shots').textContent=on?'Reading the recipe…':shots.length?'Add another screenshot':'Choose screenshots'};
+function openRecipe(r){editing=r||null;reading++;shots=[];$('r-h').textContent=r?'Change this recipe':'Add a recipe';fill(r||{name:'',serves:'',ingredients:[],method:''});$('r-del').hidden=!r;$('r-shots').hidden=!!r;$('r-note').textContent=r?'':'Pick one or more, and the boxes fill themselves in. Or just type.';readingNow(false);pop('recd')}
+/* Shrunk so they send quickly. A long scrolling screenshot is cut into pieces so the words stay big enough to read. */
+async function shrink(file){const b=await createImageBitmap(file),tall=b.height>b.width*2.6,s=Math.min(1,tall?1100/b.width:2000/Math.max(b.width,b.height)),w=Math.round(b.width*s),h=Math.round(b.height*s),step=tall?1800:h,out=[];
+ for(let y=0;y===0||y<h-120;y+=step){const c=document.createElement('canvas');c.width=w;c.height=Math.min(h-y,tall?step+120:h);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,c.height);x.drawImage(b,0,y/s,b.width,c.height/s,0,0,w,c.height);out.push(c.toDataURL('image/jpeg',.85).split(',')[1])}b.close();return out}
+const CANT={credit:'Claude’s credit has run out, so I can’t read pictures just now.',key:'Claude isn’t connected, so I can’t read pictures just now.',limit:'That’s a lot for one day, so I can’t read any more until tomorrow.'};
+$('r-shots').onclick=()=>$('r-file').click();
+$('r-file').onchange=async()=>{const files=[...$('r-file').files];$('r-file').value='';if(!files.length)return;const mine=++reading,had=shots,stop=t=>{if(mine!==reading)return;shots=had;readingNow(false);$('r-note').textContent=t};readingNow(true);$('r-note').textContent='This takes a few seconds.';
+ let all;try{all=[...had];for(const f of files)all.push(...await shrink(f))}catch{return stop('I couldn’t open that picture. Please try another.')}
+ if(all.length>8)return stop('That’s too many at once. Please choose just the ones with the ingredients and method.');
+ let d,late;try{const r=await Promise.race([sb.functions.invoke('recipe',{body:{images:all}}),new Promise((_,no)=>{late=setTimeout(no,60000)})]);d=!r.error&&r.data}catch{}clearTimeout(late);if(mine!==reading)return;
+ if(!d?.ok)return stop((CANT[d?.reason]||'I couldn’t read that just now.')+' Try again, or type it in.');
+ const r=d.recipe;if(!r.name&&!r.ingredients.length)return stop(r.note||'I couldn’t find a recipe in that picture.');
+ shots=all;readingNow(false);fill(r);$('r-note').textContent=(r.note?r.note+' ':'')+'Check it, then tap Save.'};
+$('recd').onclose=()=>{reading++;shots=[]};$('r-cancel').onclick=()=>$('recd').close();
+async function saveRecipe(r){recipes=put(recipes,r);draw();busy++;const{error}=await sb.from('recipes').upsert(r);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}return true}
+async function dropRecipe(r){recipes=recipes.filter(x=>x.id!==r.id);picked.delete(r.id);const on=meals.filter(m=>m.recipe===r.id);meals=meals.map(m=>m.recipe===r.id?{...m,recipe:null}:m);draw();busy++;const{error}=await sb.from('recipes').delete().eq('id',r.id);busy--;if(error){toast('That didn’t delete. Please try again.');return load()}
+ toast('Deleted “'+r.name+'”',async()=>{if(await saveRecipe(r))for(const m of on)await keepMeal(m.id,m)})}
+$('r-del').onclick=()=>{$('recd').close();dropRecipe(editing)};
+$('rf').onsubmit=async e=>{e.preventDefault();const name=$('r-name').value.trim(),old=editing;if(!name||$('r-save').disabled)return;const n={id:old?.id||crypto.randomUUID(),name,serves:$('r-serves').value.trim(),ingredients:fromLines($('r-ing').value,sections),method:$('r-how').value.trim()};
+ $('r-save').disabled=true;const ok=await saveRecipe(n);$('r-save').disabled=false;if(!ok)return;$('recd').close();toast(old?'Saved':'Added “'+name+'”',()=>old?saveRecipe(old):dropRecipe(n))};
+/* what do you need? Nothing is ticked to begin with, so only what they choose goes on the list */
+const onList=n=>shop.find(s=>s.needed&&same(s.name)===same(n));
+function openNeed(l){if(!l.length)return;wants=needs(l).map(w=>({...w,many:l.length>1}));$('n-for').textContent='For '+l.map(r=>r.name).join(', ')+'. Tick what you’re out of.';drawNeed();pop('needd')}
+function drawNeed(){const row=(w,n)=>{const have=onList(w.name),sub=[w.amount,w.many?w.from.join(' and '):'',have?'Already on the list'+(have.amount?' ('+have.amount+')':''):''].filter(Boolean).join(' · ');return`<div class="jr ${w.on?'on':''}"><button class="tick" data-a="want" data-d="${n}" aria-pressed="${!!w.on}" aria-label="Need ${E(w.name)}"><i></i></button><button class="name" data-a="want" data-d="${n}" tabindex="-1"><span class="t">${E(w.name)}</span>${sub?`<small>${E(sub)}</small>`:''}</button></div>`},f=wants.findIndex(w=>w.staple),n=wants.filter(w=>w.on).length;
+ const at=document.activeElement?.dataset?.d;$('n-list').innerHTML=wants.map((w,i)=>(i===f?'<h3>Probably in the cupboard</h3>':'')+row(w,i)).join('');if(at)$('n-list').querySelector(`.tick[data-d="${at}"]`)?.focus({preventScroll:true});
+ $('n-all').textContent=n===wants.length?'Untick all':'Tick all';$('n-save').textContent=n?`Add ${n} to the list`:'Add to the list';$('n-save').disabled=!n}
+$('n-all').onclick=()=>{const on=wants.some(w=>!w.on);for(const w of wants)w.on=on;drawNeed()};$('n-close').onclick=()=>$('needd').close();
+$('n-save').onclick=async()=>{const l=wants.filter(w=>w.on).map(w=>{const{buy,check,...t}=toBuy(w.name,addUp(onList(w.name)?.amount,w.amount),'',w);return{...t,sorted:true}});$('n-save').disabled=true;const a=await addShop(l);if(!a)return drawNeed();$('needd').close();picked.clear();draw();toast(l.length===1?`${l[0].name} is on the shopping list`:`${l.length} things are on the shopping list`,a.undo)};
 
 /* the bar at the top */
 const EVERY={1:'day',7:'week',14:'fortnight',m:'month',y:'year'};
@@ -244,8 +308,8 @@ setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;
 let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;page=location.hash.slice(1) in PAGES?location.hash.slice(1)||'home':'home';show(true);hint();draw();load();
- channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+ channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','recipes','meals'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});

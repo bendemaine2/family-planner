@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
 import { summary, firstMonth } from '../supabase/functions/money-refresh/summary.js';
+import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
 const js = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/if\(typeof module.*/, ''); // the page loads these two as plain scripts
 const shops = new Function(js('words.js') + js('shops.js') + ';return{read,shopping,shopFor}')(), { read } = shops, T = '2026-12-29'; // a Tuesday
@@ -41,4 +42,15 @@ assert.equal(firstMonth('2026-12-28'), '2025-01'); assert.equal(firstMonth('2027
 const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, title: 'Groceries', children: [] }] }, { id: 3, title: 'Discretionary', children: [] }], tx = (date, amount, id) => ({ date, amount, payee: 'Shop', category: id ? { id } : null, transaction_account: { id: 9 } });
 const m = summary({ txs: [tx('2026-12-02', -100, 2), tx('2026-12-03', 20, 2), tx('2026-11-05', 500), tx('2026-12-04', -30)], cats, accounts: [{ id: 9, current_balance: 1000 }], asof: '2026-12-29' }), g = m.out.find(c => c.name === 'Groceries');
 assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund comes off the spending'); assert.equal(m.in.m.at(-2), 500); assert.equal(m.out.find(c => c.name === 'Not sorted yet').m.at(-1), 30); assert.equal(m.cash.at(-2).v, 1110);
-console.log('ok   words, shops, reader, calendar copy, money');
+/* recipes */
+{ const m = new Function(js('words.js') + js('shops.js') + js('meals.js') + ';return{addUp,fromLines,toLines,needs,SHOPS,SECTIONS}')();
+  assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1']);
+  const l = [{ name: 'Mince', amount: '500g', shop: 'Aldi', section: 'Dairy', staple: false }, { name: 'Salt', amount: '', shop: '', section: '', staple: true }];
+  assert.deepEqual(m.fromLines(m.toLines(l), l), l, 'changing nothing changes nothing'); assert.deepEqual(m.fromLines('- 2 onions\n\nEggs, 6\neggs').map(i => i.name + '|' + i.amount), ['Onions|2', 'Eggs|6']);
+  const n = m.needs([{ name: 'A', ingredients: l }, { name: 'B', ingredients: [{ ...l[0], amount: '250g' }, { name: 'Rice', amount: '1 cup' }] }]); assert.deepEqual(n.map(i => [i.name, i.amount, i.from.length]), [['Mince', '750g', 2], ['Rice', '1 cup', 1], ['Salt', '', 1]]);
+  assert.deepEqual([[...rec.SHOPS].sort(), rec.SECTIONS], [[...m.SHOPS].sort(), m.SECTIONS], 'the same lists as shops.js') }
+const dish = rec.clean({ name: ' Tacos ', ingredients: [{ name: 'mince, lean', amount: '500g', shop: 'Nowhere', section: 'x', staple: 'yes' }, { name: 'Mince lean' }, { name: '' }], method: ['Fry.', ''] });
+assert.deepEqual(dish, { name: 'Tacos', serves: '', ingredients: [{ name: 'Mince lean', amount: '500g', shop: '', section: '', staple: false }], method: 'Fry.', note: '' }); assert.equal(rec.clean(null).ingredients.length, 0);
+assert(rec.pictures(['/9j/AAAA'])); for (const bad of [[], 'x', ['iVBORw0KGgo'], Array(9).fill('/9j/AAAA')]) assert.equal(rec.pictures(bad), null);
+await assert.rejects(rec.ask({ images: ['/9j/AAAA'], shops: {}, key: 'k' }, async () => new Response('{"stop_reason":"max_tokens"}')), e => e.reason === 'busy');
+console.log('ok   words, shops, reader, calendar copy, money, recipes');

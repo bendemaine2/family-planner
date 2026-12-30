@@ -1,0 +1,15 @@
+/* Recipes and what to buy for them. Plain functions, no page access. */
+/* One ingredient on each line, name first: "Mince, 500g". A line without a comma is read the way the shopping list reads it: "500g mince". */
+const toLines=l=>l.map(i=>i.name+(i.amount?', '+i.amount:'')).join('\n');
+const fromLines=(text,old=[])=>{const out=[];for(const raw of text.split('\n')){const s=raw.replace(/^[\s•*–-]+/,'').replace(/\s+/g,' ').trim();if(!s)continue;const c=s.indexOf(','),t=c>0?{name:s.slice(0,c).trim(),amount:s.slice(c+1).trim()}:thing(s);if(!t?.name)continue;
+ const name=(t.name[0].toUpperCase()+t.name.slice(1)).slice(0,80),was=old.find(o=>same(o.name)===same(name));if(out.some(o=>same(o.name)===same(name)))continue;
+ out.push({name,amount:(t.amount||'').slice(0,40),shop:was?.shop||'',section:was?.section||'',staple:!!was?.staple})}return out};
+/* "500g" and "250 g" make "750g". Things that don't add up are both shown: "2 + 400g". */
+const PARTS={'¼':.25,'½':.5,'¾':.75,'⅓':1/3,'⅔':2/3};
+const measure=a=>{const m=a.trim().match(/^(\d+(?:\.\d+)?)?\s*(?:(\d+)\/([1-9]\d*)|([¼½¾⅓⅔]))?\s*([a-z]*)$/i);if(!m||!(m[1]||m[2]||m[4]))return null;
+ if(m[1]&&m[2]&&!/^\d+\s+\d/.test(a.trim()))return null;return{n:+(m[1]||0)+(m[2]?m[2]/m[3]:0)+(PARTS[m[4]]||0),unit:m[5]}};
+const addUp=(a,b)=>{if(!a||!b)return a||b||'';const x=measure(a),y=measure(b),one=u=>u.toLowerCase().replace(/s$/,'');if(!x||!y||one(x.unit)!==one(y.unit))return(a+' + '+b).slice(0,40);
+ const n=Math.round((x.n+y.n)*100)/100,u=x.unit.length>y.unit.length?x.unit:y.unit;return n+(/^(?:g|kg|ml|l)?$/i.test(u)?'':' ')+u};
+/* Everything a few recipes need, each thing once. Things probably in the cupboard go last. */
+function needs(recipes){const out=[];for(const r of recipes)for(const i of r.ingredients){const was=out.find(o=>same(o.name)===same(i.name));if(was){was.amount=addUp(was.amount,i.amount);was.staple&&=i.staple;if(!was.from.includes(r.name))was.from.push(r.name)}else out.push({...i,from:[r.name]})}
+ return[...out.filter(i=>!i.staple),...out.filter(i=>i.staple)]}
