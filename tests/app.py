@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'profile', 'coming')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -175,10 +175,27 @@ def children(b):
     # a person's ticks beat the name in the title
     g.tap('[data-a=plan][data-i]:has-text("preschool")'); g.tap('#p-edit'); g.tap('#e-kids [data-i=c2]'); g.tap('#e-kids [data-i=c3]'); g.tap('#ed .main'); g.wait_for_timeout(100); assert 'preschool' not in body()
     g.tap('[data-a=kidedit][data-d=new]'); g.fill('#k-name', 'Wren'); g.fill('#k-born', '2026-12-20'); g.tap('#kf .main'); g.wait_for_timeout(100); assert '1 week old' in body() and g.locator('.pick button').count() == 4 and fits(g)
-    g.tap('[data-a=kidedit][data-d=""]'); g.tap('#k-del'); g.wait_for_timeout(100); assert len(rows(g, 'kids')) == 3
+    g.tap('[data-a=kidedit][data-d=""]'); g.tap('#k-del'); g.wait_for_timeout(100); assert len(rows(g, 'kids')) == 4
     g.go_back(); g.wait_for_timeout(60); assert 'Juno' in g.inner_text('.top h2'); g.click('#home')
     # an event needs a day, or it would show nowhere
     g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.select_option('#e-kind', 'event'); g.tap('#ed .main'); assert is_open(g, 'dlg')
+    assert not g.problems, g.problems
+
+def profile(b):
+    # Ben's page about Bridget shows only when Ben is picked. The database keeps it from Bridget's sign-in (tests/kids-database.mjs)
+    g = ready(open_page(b)); mine = lambda: g.locator('section[aria-label="Just for Ben"]'); row = lambda: next(r for r in rows(g, 'kids') if r['id'] == 'c9')
+    pick = lambda p: (g.tap(f'[data-a=person][data-d={p}]'), g.wait_for_timeout(60))
+    assert mine().count() == 0; pick('Bridget'); assert mine().count() == 0 and 'Only you' not in g.inner_text('#main')
+    g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3; g.click('#home')  # not by its address either
+    pick('Ben'); assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
+    if SHOTS: g.wait_for_timeout(200); mine().scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/profile-home.png')
+    g.tap('[data-a=kid][data-i=c9]'); g.wait_for_timeout(60); body = g.inner_text('#main'); assert 'Blue tulips' in body and 'Birthday' in body and 'Nappies' not in body and fits(g)
+    assert 'Bridget can see it' in g.inner_text('#read') and g.locator('[data-a=bday],[data-a=kidadd]').count() == 0  # nothing here quietly makes a shared event
+    if SHOTS: g.screenshot(path=f'{SHOTS}/profile.png', full_page=True)
+    g.tap('[data-a=newfact][data-i=Treats]'); assert g.input_value('#f-s') == 'Favourites'; g.fill('#f-v', 'Dark chocolate'); g.tap('#ff .main'); g.wait_for_timeout(100); assert row()['only_for'] == 'Ben' and 'Dark chocolate' in g.inner_text('#main')
+    g.tap('[data-a=kidedit]'); assert not g.locator('#k-del').is_visible() and not g.locator('#k-also').is_visible(); g.fill('#k-born', '1990-05-01'); g.tap('#kf .main'); g.wait_for_timeout(100); assert row()['only_for'] == 'Ben' and row()['born'] == '1990-05-01' and len(row()['facts']) == 3
+    # never offered as someone an event is about, even with the name in the title
+    g.evaluate(answers([item('job', 'Ring Bridget')])); add(g, 'ring'); g.wait_for_selector('#chk[open]'); assert 'about' not in g.inner_text('#c-list'); g.tap('#c-list [data-a=fix]'); assert g.locator('#e-kids button').count() == 3
     assert not g.problems, g.problems
 
 def coming(b):
@@ -205,7 +222,7 @@ def coming(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, profile, coming]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

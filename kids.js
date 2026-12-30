@@ -1,5 +1,7 @@
 /* The children's pages: ages, birthdays, and working out who a thing is about. Plain functions, no page access, no names (those live in the database). */
 const ABOUT=[['Sizes',['Shoes','Clothes','Nappies']],['School and care',['School or daycare','Class','Teacher']],['Health',['Doctor','Allergies','Medicine']],['Good to know',['Loves','Present ideas','Friends']]];
+/* the same for a profile only one of them can see */
+const ABOUT_OWN=[['Sizes',['Clothes','Shoes','Ring']],['Favourites',['Flowers','Treats','Places to eat']],['Good to know',['Loves','Not keen on']]],about_=c=>c.only_for?ABOUT_OWN:ABOUT;
 const count=(n,w)=>n+' '+w+(n===1?'':'s');
 /* whole months between two days. Someone born on the 31st turns a month older on the 1st when there's no 31st */
 const months=(born,t)=>{const a=day(born),b=day(t);return(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()-(b.getDate()<a.getDate()?1:0)};
