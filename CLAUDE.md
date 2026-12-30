@@ -46,7 +46,7 @@ python3 tests/app.py --shots /tmp     # the real page with a pretend database, p
 python3 tests/app.py siri shops       # just the named ones
 node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums, Siri
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
-node tests/kids-database.mjs            # the same for the children: only the family gets in
+node tests/kids-database.mjs           # the same for the children: only the family gets in
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
 
@@ -76,7 +76,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-0. **Children's pages** (built, not live until Ben says yes; see "Children" above). To go live: run `010_kids.sql` first, because the new page can't load without it, then add a row for each child, then `main`. Ben and Bridget fill in birthdays and sizes themselves.
+0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
 3. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
