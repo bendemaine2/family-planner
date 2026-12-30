@@ -83,7 +83,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 ## Next, roughly in order
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
-2. **Meals** go live, once Ben says yes: run `009_meals.sql`, deploy `recipe` (both files, `verify_jwt` off), try it on a made-up screenshot with the `x-copy-token` header (body `{"images":["<jpeg as base64>"]}`), then `main`. Reading a real picture hasn't been tried yet. Then try it on both iPhones. Ideas: recipes from a link, dinners on the calendar.
+2. **Meals** go live, once Ben says yes: run `009_meals.sql`, deploy `recipe` (both files, `verify_jwt` off), try it on `tests/recipe-screenshot.txt`, then `main`. Reading a real picture hasn't been tried yet. Then try it on both iPhones. Ideas: recipes from a link, dinners on the calendar.
 3. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
 4. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 5. **Wall iPad.** Later ideas: sorting school notes from a photo.
