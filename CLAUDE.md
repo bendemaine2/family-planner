@@ -76,8 +76,8 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-0. **Children's pages** (built, not live until Ben says yes; see "Children" above). To go live: run `010_kids.sql` first, because the new page can't load without it, then add a row for each child, then `main`. Goes after Siri, which it is built on. Ben and Bridget fill in birthdays and sizes themselves.
-1. **Finish "Hey Siri, home job"** (built, not live until Ben says yes; see "Siri" above). To go live: run `008_siri.sql`, deploy `siri`, try real sentences through its try mode, then `main`. Then Ben builds the shortcut from "Set up Siri" and tests it, locked and unlocked. Once it works, he can share it with Bridget, who makes her own key. Afterwards: "Hey Siri, what's on".
+0. **Children's pages** (built, not live until Ben says yes; see "Children" above). To go live: run `010_kids.sql` first, because the new page can't load without it, then add a row for each child, then `main`. Ben and Bridget fill in birthdays and sizes themselves.
+1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
 3. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 4. **Wall iPad.** Later ideas: sorting school notes from a photo, weekly dinners.
