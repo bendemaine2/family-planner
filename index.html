@@ -93,7 +93,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 @container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
  .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
- .p-home .ahead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;align-items:start}.p-home .tile .ahead .lists{margin:0}.p-home .ahead>.more{grid-column:1/-1;justify-self:start}
+ .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
  .p-home #main{grid-template-columns:minmax(0,1fr) clamp(350px,29cqw,500px);align-items:stretch}
  .p-home .col:nth-child(2){grid-template-rows:1fr auto}.p-home .col:nth-child(2) .tile:first-child{display:flex;flex-direction:column}.p-home .week,.p-home .month{flex:1}.p-home .month{grid-template-rows:auto;grid-auto-rows:1fr}
  .p-home .col:last-child{grid-template-rows:1fr auto auto auto}.p-home .peek{display:none}
@@ -120,11 +120,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .more{white-space:nowrap}
 @container app (max-width:599px){.lm li{grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0}.lm .dv{grid-row:2;grid-column:1/-1}}
 
-/* looking forward and goals */
+/* coming up, looking forward and goals */
 .b-go{background:var(--today)}.hd{font-size:22px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd+.sub{margin-top:-6px}
 .cd{display:grid;justify-items:center;align-content:center;flex:none;width:76px;min-height:66px;border-radius:14px;background:var(--today);color:#fff;font-size:14px;font-weight:600;line-height:1.1}.cd .num{font-size:30px}
 .count{list-style:none;margin:0;padding:0;display:grid;gap:10px}.count button{display:flex;align-items:center;gap:14px;width:100%;font-weight:600;font-size:17px;line-height:1.25}.count small{display:block;font-weight:400;font-size:15px;color:var(--soft)}
-.ahead .count+.lists,.ahead .lists+.lists{margin-top:16px}.two.ahead .lists{display:block;margin:0}.p-home .ahead .soon{grid-template-columns:1fr}
+.also{display:grid;gap:0 40px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
 .bc{display:flex;gap:16px;width:100%;padding:14px;border-radius:16px;background:var(--bg);align-items:flex-start}.bt{flex:1;display:grid;gap:6px}.bn{font:700 20px/1.15 "Bricolage Grotesque",Figtree,sans-serif}.bd{color:var(--soft);margin:0}
 .hero{padding:22px;gap:24px;align-items:center;background:var(--today);color:#fff}.hero .bd{color:#e3efe8}.hero .bn{font-size:clamp(26px,3.4cqw,40px)}.hero .cd{width:130px;min-height:116px;background:#fff;color:#15241d;font-size:18px}.hero .cd .num{font-size:60px}.hero .tr{background:#ffffff40;max-width:420px}.hero .b-go{background:#fff}
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
@@ -134,7 +134,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .strip{display:grid;gap:10px;padding:12px 16px 14px;grid-column:1/-1}.strip h2{font-size:26px}.strip h2 button{display:flex;align-items:center;gap:10px;min-height:44px}.strip h2 svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .strip ul{list-style:none;margin:0;padding:0;display:grid;gap:12px 24px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.strip li button{display:grid;gap:6px;width:100%}.gn{font-weight:600;line-height:1.2}.strip small{color:var(--soft);font-size:15px}.strip .tr,.strip .tr i{height:10px}
 #p-when{margin:-6px 0 8px;font-weight:600;color:var(--soft)}#p-notes{margin:0 0 8px;color:var(--soft)}#p-add{margin-top:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Coming up"]{order:2}}
+@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home .duo{display:contents}.p-home [aria-label="Coming up"],.p-home [aria-label="Looking forward"]{order:2}}
 @container app (max-width:599px){.hero{flex-direction:column;align-items:flex-start;gap:16px}}
 @container app (min-width:1000px){.strip{grid-template-columns:auto 1fr;align-items:center;gap:32px}}
 
@@ -182,6 +182,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <label>Day<input id="e-date" type="date"></label><label>Repeats<select id="e-rep"><option value="">Never</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every fortnight</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
 <label>Starts<input id="e-time" type="time"></label><label>Ends<input id="e-end" type="time"></label>
 <label class="w" id="ul">Last day, if it’s more than one<input id="e-until" type="date"></label>
+<label class="w ck" id="il"><input id="e-important" type="checkbox">Important, show it in Coming up</label>
 <label class="w ck" id="bl"><input id="e-big" type="checkbox">Something to look forward to</label>
 <label class="w" id="pl">Part of<select id="e-part"></select></label>
 <label class="w ck" id="fl"><input id="e-first" type="checkbox">Do this first</label>

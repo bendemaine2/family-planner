@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -49,15 +49,14 @@ def until(g, js):  # the page's own security rules stop playwright's wait_for_fu
         if g.evaluate(js): return
         g.wait_for_timeout(50)
     raise AssertionError('never happened: ' + js)
-def fits(g): return g.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('section.tile,.ahead')].every(t=>t.scrollWidth<=t.clientWidth+1)")
+def fits(g): return g.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('section.tile')].every(t=>t.scrollWidth<=t.clientWidth+1)")
 
 def home(b):
     for name, w, h, phone in [('phone', 390, 844, True), ('wall', 1366, 1024, False), ('big', 1920, 1080, False)]:
         g = ready(open_page(b, w, h, phone)); assert fits(g), name
         assert g.locator('.p-home .day:visible').count() == 7
-        assert [t.split('\n')[0] for t in g.locator('section[aria-label="Coming up"] h3').all_inner_texts()] == ['On the way', 'To think about']
         if SHOTS: g.screenshot(path=f'{SHOTS}/{name}.png', full_page=True)
-        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children']:
+        for p in ['coming', 'looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children']:
             g.locator(f'[data-a=page][data-d={p}]').first.click(); g.wait_for_timeout(60); assert fits(g), (name, p)
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{p}.png', full_page=True)
             g.click('#home')
@@ -182,9 +181,31 @@ def children(b):
     g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.select_option('#e-kind', 'event'); g.tap('#ed .main'); assert is_open(g, 'dlg')
     assert not g.problems, g.problems
 
+def coming(b):
+    # Coming up holds only what they mark important, and Looking forward only what they're looking forward to
+    g = ready(open_page(b)); tile = lambda n: g.inner_text(f'section[aria-label="{n}"]'); row = lambda t: next(r for r in rows(g, 'items') if r['title'] == t)
+    names = lambda n: [t.split('\n')[0] for t in g.locator(f'section[aria-label="{n}"] .count button > span:last-child').all_inner_texts()]
+    assert names('Coming up') == ['Juno starts preschool', 'Robin starts Year 1'] and 'No date yet' in tile('Coming up'), names('Coming up')
+    assert names('Looking forward') == ['Birthday party', 'Beach house weekend', 'Easter camping', 'Cousins come to stay']
+    # from the calendar with one tap, and undo; weekly things aren't offered
+    g.tap('section[aria-label="Coming up"] [data-a=page]'); assert g.evaluate('location.hash') == '#coming' and '0 of 1 jobs done. Next: Buy a sun hat' in tile('Coming up')
+    also = g.inner_text('.also'); assert 'Dinner with Sam' in also and 'Birthday party' in also and 'Swimming' not in also and 'preschool' not in also
+    g.tap('.also .jr:has-text("Dinner with Sam") .side'); g.wait_for_timeout(100); assert row('Dinner with Sam')['important'] and 'Dinner with Sam' in g.inner_text('.cards') and 'Dinner with Sam' not in g.inner_text('.also')
+    g.tap('#toast button'); g.wait_for_timeout(100); assert not row('Dinner with Sam')['important'] and 'Dinner with Sam' in g.inner_text('.also')
+    # added on its own, with no day yet, then a job for it
+    g.tap('[data-a=newkey]'); assert g.is_checked('#e-important') and not g.is_checked('#e-big'); g.fill('#e-title', 'First day of big school'); g.tap('#ed .main'); g.wait_for_timeout(100)
+    r = row('First day of big school'); assert r['important'] and not r['big'] and r['on_date'] is None and fits(g)
+    g.tap('.cards button:has-text("big school")'); g.fill('#p-new', 'Order the uniform'); g.tap('#p-add button'); g.wait_for_timeout(100); assert row('Order the uniform')['part_of'] == r['id']; g.tap('#p-close')
+    # one thing can be in both, and unticking takes it out
+    g.tap('.cards button:has-text("preschool")'); g.tap('#p-edit'); g.check('#e-big'); g.tap('#ed .main'); g.wait_for_timeout(100); g.click('#home'); assert 'Juno starts preschool' in tile('Coming up') and 'Juno starts preschool' in tile('Looking forward')
+    g.tap('section[aria-label="Coming up"] .count button:has-text("preschool")'); g.tap('#p-edit'); g.uncheck('#e-important'); g.tap('#ed .main'); g.wait_for_timeout(100); assert 'preschool' not in tile('Coming up') and 'preschool' in tile('Looking forward')
+    # the check screen keeps the tick
+    g.evaluate(answers([item('event', 'Juno’s first swim', date='2027-03-01')])); add(g, 'first swim'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-important'); g.tap('#ed .main'); assert 'In Coming up' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(150); assert row('Juno’s first swim')['important']
+    assert not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
