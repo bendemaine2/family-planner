@@ -319,6 +319,11 @@ $('w-cancel').onclick=()=>$('passd').close();
 $('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let error;try{({error}=await sb.auth.updateUser({password:$('w-new').value}))}catch(x){error=x}$('w-save').disabled=false;
  if(error)return $('w-bad').textContent={same_password:'That’s already your password, so you can sign in with it.',weak_password:'That one’s too easy to guess. Try something longer.',reauthentication_needed:'Please sign out, sign in again, then change it.'}[error.code]||'That didn’t save. Please try again.';
  $('w-new').value='';$('passd').close();toast('Password changed. Use the new one on your other devices.')};
+/* Siri: each person makes their own key here, so it never has to be typed or sent to anyone */
+$('siri').onclick=()=>{$('y-got').hidden=true;$('y-key').textContent=$('y-bad').textContent='';$('y-url').textContent=CONFIG.url+'/functions/v1/siri';pop('sirid')};
+$('y-close').onclick=()=>$('sirid').close();$('sirid').addEventListener('close',()=>{$('y-key').textContent=''});
+$('y-make').onclick=async()=>{$('y-make').disabled=true;let r;try{r=await sb.rpc('siri_key')}catch{}$('y-make').disabled=false;if(!r?.data||r.error)return $('y-bad').textContent='That didn’t work. Please try again.';$('y-bad').textContent='';$('y-key').textContent=r.data;$('y-got').hidden=false};
+$('sirid').addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const was=b.textContent;try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Copied'}catch{b.textContent='Press and hold it to copy'}setTimeout(()=>{b.textContent=was},2500)});
 /* phones pause pages in the background, so catch up on return */
 for(const[t,ev]of[[document,'visibilitychange'],[window,'online'],[window,'pageshow']])t.addEventListener(ev,()=>{if(live&&!document.hidden)soon()});
 setInterval(()=>{if(live&&!document.hidden)soon()},300000);

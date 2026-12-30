@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'shops', 'microphone', 'passwords', 'siri', 'meals')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -29,7 +30,7 @@ EAR = """class R{start(){const m=self.__ear;if(m==='dead')return;setTimeout(()=>
 self.webkitSpeechRecognition=R;delete self.SpeechRecognition;"""
 
 def open_page(b, w=390, h=844, phone=True, fake=FAKE, before=''):
-    c = b.new_context(viewport={'width': w, 'height': h}, timezone_id='Australia/Sydney', has_touch=phone, is_mobile=phone)
+    c = b.new_context(device_scale_factor=2 if phone else 1, viewport={'width': w, 'height': h}, timezone_id='Australia/Sydney', has_touch=phone, is_mobile=phone)
     g = c.new_page(); g.problems = []
     g.on('pageerror', lambda e: g.problems.append(str(e)))
     g.on('console', lambda m: m.type == 'error' and 'Content Security Policy' in m.text and 'fonts.g' not in m.text and g.problems.append(m.text[:200]))
@@ -107,13 +108,13 @@ def passwords(b):
 
 def meals(b):
     g = ready(open_page(b)); snap = lambda n: SHOTS and g.screenshot(path=f'{SHOTS}/meals-{n}.png'); amount = lambda n: next((r['amount'], r['shop']) for r in rows(g, 'shopping') if r['name'] == n and r['needed'])
-    assert 'Beef tacos' in g.inner_text('section[aria-label=Meals]'); g.click('[data-a=page][data-d=meals]'); snap('page')
+    assert 'Beef tacos' in g.inner_text('section[aria-label=Meals]'); SHOTS and (g.locator('section[aria-label=Meals]').scroll_into_view_if_needed(), snap('home')); g.click('[data-a=page][data-d=meals]'); snap('page')
     # shopping for the week: amounts added up, nothing ticked to begin with
     g.click('[data-a=shopweek]'); g.wait_for_selector('#needd[open]'); assert g.is_disabled('#n-save') and g.locator('#n-list .on').count() == 0
     assert '3 · Beef tacos and Lentil soup' in g.inner_text('#n-list') and 'Already on the list (500g)' in g.inner_text('#n-list') and '3 tsp' in g.inner_text('#n-list')
     for n in ['Mince', 'Onions', 'Red lentils']: g.click(f'#n-list .name:has-text("{n}")')
     snap('need'); assert g.inner_text('#n-save') == 'Add 3 to the list'; g.click('#n-save'); g.wait_for_timeout(100)
-    assert not is_open(g, 'needd') and amount('Mince') == ('1000g', 'Aldi') and amount('Onions') == ('3', 'Aldi') and amount('Red lentils') == ('300g', 'Woolworths')
+    assert not is_open(g, 'needd') and amount('Mince') == ('1kg', 'Aldi') and amount('Onions') == ('3', 'Aldi') and amount('Red lentils') == ('300g', 'Woolworths')
     g.click('#toast button'); g.wait_for_timeout(100); assert amount('Mince')[0] == '500g' and not [r for r in rows(g, 'shopping') if r['name'] == 'Red lentils']
     # just the recipes they pick
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
@@ -136,9 +137,18 @@ def meals(b):
     g.click('#toast button'); g.wait_for_timeout(100); assert g.locator('[data-a=cook][data-i=r1]').count() == 1 and next(m for m in rows(g, 'meals') if m['id'] == '2026-12-29')['recipe'] == 'r1'
     assert fits(g) and not g.problems, g.problems
 
+def siri(b):
+    g = ready(open_page(b)); g.evaluate("CONFIG.url='https://example.test'"); g.click('#siri'); g.wait_for_selector('#sirid[open]'); assert not g.locator('#y-key').is_visible()
+    g.evaluate('self.__noKey=1'); g.click('#y-make'); g.wait_for_timeout(60); assert 'try again' in g.inner_text('#y-bad'); g.evaluate('self.__noKey=0')
+    g.click('#y-make'); g.wait_for_timeout(60); assert g.inner_text('#y-key') == 'week_madeupkey' and g.inner_text('#y-url') == 'https://example.test/functions/v1/siri'
+    assert g.evaluate("(d=>d.scrollWidth<=d.clientWidth)(document.getElementById('sirid'))")
+    if SHOTS: g.evaluate("document.getElementById('sirid').style.maxHeight='none'"); g.set_viewport_size({'width': 390, 'height': 1500}); g.screenshot(path=f'{SHOTS}/siri.png'); g.set_viewport_size({'width': 390, 'height': 844}); g.evaluate("document.getElementById('sirid').style.maxHeight=''")
+    g.click('#y-close'); assert not is_open(g, 'sirid'); g.wait_for_timeout(60); assert g.evaluate("document.getElementById('y-key').textContent") == ''; assert not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, shops, microphone, passwords, meals]:
+    for t in [home, empty, check_screen, shops, microphone, passwords, siri, meals]:
+        if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
     b.close()

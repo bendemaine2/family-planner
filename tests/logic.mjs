@@ -4,8 +4,9 @@ import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-c
 import { summary, firstMonth } from '../supabase/functions/money-refresh/summary.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
-const js = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/if\(typeof module.*/, ''); // the page loads these two as plain scripts
-const shops = new Function(js('words.js') + js('shops.js') + ';return{read,shopping,shopFor}')(), { read } = shops, T = '2026-12-29'; // a Tuesday
+import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/functions/siri/talk.js';
+const js_ = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/if\(typeof module.*/, ''); // the page loads these two as plain scripts
+const shops = new Function(js_('words.js') + js_('shops.js') + ';return{read,shopping,shopFor}')(), { read } = shops, T = '2026-12-29'; // a Tuesday
 
 /* words.js: the simple rules used when Claude can't be reached */
 const w = t => { const o = read(t, T); return [o.title, o.kind, o.date, o.time, o.rep].join('|') };
@@ -43,8 +44,8 @@ const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, tit
 const m = summary({ txs: [tx('2026-12-02', -100, 2), tx('2026-12-03', 20, 2), tx('2026-11-05', 500), tx('2026-12-04', -30)], cats, accounts: [{ id: 9, current_balance: 1000 }], asof: '2026-12-29' }), g = m.out.find(c => c.name === 'Groceries');
 assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund comes off the spending'); assert.equal(m.in.m.at(-2), 500); assert.equal(m.out.find(c => c.name === 'Not sorted yet').m.at(-1), 30); assert.equal(m.cash.at(-2).v, 1110);
 /* recipes */
-{ const m = new Function(js('words.js') + js('shops.js') + js('meals.js') + ';return{addUp,fromLines,toLines,needs,SHOPS,SECTIONS}')();
-  assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1']);
+{ const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,SHOPS,SECTIONS}')();
+  assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1'], ['1kg', '500g'], ['600ml', '400ml']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1', '1.5kg', '1L']);
   const l = [{ name: 'Mince', amount: '500g', shop: 'Aldi', section: 'Dairy', staple: false }, { name: 'Salt', amount: '', shop: '', section: '', staple: true }];
   assert.deepEqual(m.fromLines(m.toLines(l), l), l, 'changing nothing changes nothing'); assert.deepEqual(m.fromLines('- 2 onions\n\nEggs, 6\neggs').map(i => i.name + '|' + i.amount), ['Onions|2', 'Eggs|6']);
   const n = m.needs([{ name: 'A', ingredients: l }, { name: 'B', ingredients: [{ ...l[0], amount: '250g' }, { name: 'Rice', amount: '1 cup' }] }]); assert.deepEqual(n.map(i => [i.name, i.amount, i.from.length]), [['Mince', '750g', 2], ['Rice', '1 cup', 1], ['Salt', '', 1]]);
@@ -53,4 +54,24 @@ const dish = rec.clean({ name: ' Tacos ', ingredients: [{ name: 'mince, lean', a
 assert.deepEqual(dish, { name: 'Tacos', serves: '', ingredients: [{ name: 'Mince lean', amount: '500g', shop: '', section: '', staple: false }], method: 'Fry.', note: '' }); assert.equal(rec.clean(null).ingredients.length, 0);
 assert(rec.pictures(['/9j/AAAA'])); for (const bad of [[], 'x', ['iVBORw0KGgo'], Array(9).fill('/9j/AAAA')]) assert.equal(rec.pictures(bad), null);
 await assert.rejects(rec.ask({ images: ['/9j/AAAA'], shops: {}, key: 'k' }, async () => new Response('{"stop_reason":"max_tokens"}')), e => e.reason === 'busy');
-console.log('ok   words, shops, reader, calendar copy, money, recipes');
+/* Siri: the back-and-forth */
+assert.deepEqual(['', 'No', 'no thanks.', 'That’s all, thank you', 'nope, all good', 'Yes that’s right'].map(short), Array(6).fill('end'));
+assert.deepEqual(['yes', 'Yes please'].map(short), ['more', 'more']); assert.deepEqual(['No, make it four', 'no milk', 'that’s not right', 'dentist Friday', 'done the bins'].map(short), Array(5).fill(''));
+{ const js = new Function(js_('shops.js') + ';return same')(); for (const x of ['Eggs', 'berries', 'Tomatoes', 'Glass', "Panetta's"]) assert.equal(same(x), js(x), 'the same rule as shops.js') }
+let id = 0; const newId = () => 'n' + ++id, turn = (x, more = {}, text = 'at 3') => clean({ items: x, reply: '', remove: [], finished: false, ...more }, T, text), n = (k, x) => it({ n: k, ...x }), buyIt = (title, x = {}) => n(0, { type: 'shopping', title, shop: 'Aldi', section: 'Dairy', shop_named: false, ...x });
+const store = [{ id: 's1', name: 'Eggs', amount: '', shop: "Panetta's", section: 'Bakery', needed: false, chosen: false }];
+const p1 = plan(turn([buyIt('egg'), buyIt('halva'), n(0)]), [], store, newId);
+assert.deepEqual(p1.shopping.map(s => [s.id, s.shop, s.needed]), [['s1', "Panetta's", true], ['n1', 'Aldi', true]], 'a thing bought before keeps its shop'); assert.equal(p1.items[0].start_time, '15:00');
+assert.equal(speech(p1, { today: T }), `On the shopping list: Eggs and Halva. On the calendar: Dentist, Tuesday 5 January at 3 pm. ${MORE}`);
+const now = p => p.made.map(m => ({ ...m, row: p.items.find(i => i.id === m.id) || p.shopping.find(i => i.id === m.id) })), made = now(p1), have = [{ ...store[0], needed: true }, p1.shopping[1]];
+assert.deepEqual(listed(made).map(m => [m.n, m.title]), [[1, 'Eggs'], [2, 'Halva'], [3, 'Dentist']]);
+const p2 = plan(turn([n(3, { start: '16:00' })]), made, have, newId); assert.deepEqual([p2.items.length, p2.items[0].id, p2.items[0].start_time, p2.shopping.length, p2.drop.length], [1, p1.items[0].id, '16:00', 0, 0], 'a correction changes the same event');
+assert.match(speech(p2, { today: T }), /^Changed to: Dentist, Tuesday 5 January at 4 pm\./);
+const p3 = plan(turn([], { remove: [1, 2, 9] }), made, have, newId); assert.deepEqual([p3.shopping[0].needed, p3.drop, p3.made.length], [false, ['n1'], 1], 'taking off a thing that was there before puts it back, never deletes it');
+const p4 = plan(turn([n(2, { type: 'shopping', title: 'Tahini', shop: 'Aldi', section: '' })]), made, have, newId); assert.deepEqual([p4.drop, p4.shopping.at(-1).name, p4.changed.length], [['n1'], 'Tahini', 1]);
+assert.equal(plan(turn([n(3)]), made, have, newId).items.length, 0, 'nothing changed, nothing saved'); assert.match(speech(plan(turn([]), [], [], newId), { today: T }), /say it again/);
+assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.equal(plan(asTheyAre('buy the thing'), [], [], newId).items[0].title, 'Buy the thing');
+assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
+{ let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
+  assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
+console.log('ok   words, shops, reader, calendar copy, money, siri, recipes');
