@@ -84,7 +84,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-- **Coming up and Looking forward split** built 2026-12-30, waiting for Ben's yes. To go live: run `011_important.sql` first (the app can't save events without that column), then `main`. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
+- **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Meals** went live 2026-12-30. Reading was tried on one made-up screenshot, `tests/recipe-screenshot.txt` (send it to `recipe` as `{"images":["..."]}` with the `x-copy-token` header; the database can fetch it from GitHub with `net.http_get`). Next: try real screenshots on both iPhones. Ideas: recipes from a link, dinners on the calendar.
