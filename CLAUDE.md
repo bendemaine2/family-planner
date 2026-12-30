@@ -40,7 +40,7 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Children:** one row each in `kids` (name, other names, birthday, and `facts`: sizes, school, health, good to know). An event or job shows on a child's page if its title has one of their names. `items.kids` is only filled when a person ticks "About" themselves or adds from that child's page, and then it wins over the title (an empty list means nobody). Jobs belonging to a child's event show too. Sizes ask "Still right?" after 120 days; saving counts as checking. Tests use invented children: keep real names out of here.
 
-**Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so.
+**Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so. The check screen also warns when an event or job is already there (`twin()` in `words.js`: same words, same day or repeat; a different time or person counts as different). It only warns; nothing is blocked or merged. Siri doesn't check this yet.
 
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
 
@@ -78,6 +78,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Events the app made have ids starting `fam`. Older Google events were linked in and keep their past.
 - PocketSmith counts refunds as income; the summary takes them off the spending instead.
 - The deploy tool may refuse `reader/index.ts` by reference, thinking it holds a key. It doesn't; send the text in full.
+- **Doubles:** a repeating job is one row but shows on every day it falls, so two spare rows can look like eight. Count the rows before deleting. Deleting through the Supabase tool asks Ben to confirm, and times out after a minute.
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order

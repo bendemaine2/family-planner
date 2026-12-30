@@ -8,6 +8,14 @@ import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/
 const js_ = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/if\(typeof module.*/, ''); // the page loads these two as plain scripts
 const shops = new Function(js_('words.js') + js_('shops.js') + ';return{read,shopping,shopFor}')(), { read } = shops, T = '2026-12-29'; // a Tuesday
 
+/* words.js: spotting something that's already there */
+{ const { twin } = new Function(js_('words.js') + ';return{twin}')(), it = (title, x = {}) => ({ id: title + JSON.stringify(x), title, kind: 'job', who: '', date: '', time: '', rep: '', done: false, ...x });
+  const mon = it('Water the ferns', { who: 'Ben', date: '2027-01-04', rep: '7' }), has = (d, l = [mon]) => !!twin({ ...d, id: 'new' }, l);
+  assert(has(it('Ben to water his ferns', { kind: 'event', date: '2027-01-11', rep: '7' })) && has(it('Water ferns', { date: '2027-01-11' })));
+  assert(!has(it('Water the ferns', { date: '2027-01-06', rep: '7' })) && !has(it('Water the roses', { date: '2027-01-04', rep: '7' })) && !has(it('Water the ferns', { who: 'Bridget', date: '2027-01-04', rep: '7' })));
+  const am = it('Feed the cat', { date: '2027-01-04', rep: '1', time: '08:00' }); assert(!has(it('Feed the cat', { date: '2027-01-04', rep: '1', time: '18:00' }), [am]) && has(it('Feed the cat', { date: '2027-01-05', time: '08:00' }), [am]));
+  assert(has(it('Buy a hook'), [it('Buy hook')]) && !has(it('Buy a hook'), [it('Buy hook', { done: '2026-12-01' })]) && !has(it('To the'), [it('For my')])); }
+
 /* words.js: the simple rules used when Claude can't be reached */
 const w = t => { const o = read(t, T); return [o.title, o.kind, o.date, o.time, o.rep].join('|') };
 assert.equal(w('Swimming every Friday at 4pm'), 'Swimming|event|2027-01-01|16:00|7');

@@ -8,6 +8,9 @@ const VERB=/^(buy|get|grab|call|ring|phone|book|pay|pick|drop|send|return|fix|or
 function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return!!i.until&&k<=i.until;const a=day(i.date),b=day(k);
  if(i.rep==='m')return b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
  if(i.rep==='y')return a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();return gap(i.date,k)%Number(i.rep)===0}
+/* is d already there? The same words (leaving out who and the little ones), on the same day or the same repeat. Different times or different people are different things. */
+const gist=t=>[...new Set((t||'').toLowerCase().replace(/[’']s?\b/g,'').match(/[\p{L}\p{N}]+/gu)||[])].filter(w=>!/^(ben|bridget|to|a|an|the|my|her|his|their|our|your|some|for|on|of|and)$/.test(w)).sort().join(' ');
+const twin=(d,list)=>{const g=gist(d.title);return g&&list.find(i=>i.id!==d.id&&(i.rep||!i.done)&&gist(i.title)===g&&!(d.who&&i.who&&d.who!==i.who)&&!(d.time&&i.time&&d.time!==i.time)&&(d.rep||i.rep?!!d.date&&!!i.date&&(on(i,d.date)||on(d,i.date)):(d.date||'')===(i.date||'')))};
 function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={title:'',kind:'job',who:'',date:'',time:'',end:'',rep:'',first:false,notes:''},m,asked=false;
  const cut=re=>{m=s.match(re);if(m)s=s.replace(re,' ');return m};
  cut(/^\s*(?:please\s+)?(?:remind|get|ask|tell)\s+(?=(?:ben|bridget|bridge)\s+to\s)/i);if(cut(/^\s*(?:remind me to|i need to|we need to|we have to|need to|add)\s+/i))asked=true;
