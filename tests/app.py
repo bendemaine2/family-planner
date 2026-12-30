@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming', 'into_job')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -178,7 +178,7 @@ def children(b):
     g.tap('[data-a=kidedit][data-d=""]'); g.tap('#k-del'); g.wait_for_timeout(100); assert len(rows(g, 'kids')) == 3
     g.go_back(); g.wait_for_timeout(60); assert 'Juno' in g.inner_text('.top h2'); g.click('#home')
     # an event needs a day, or it would show nowhere
-    g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.select_option('#e-kind', 'event'); g.tap('#ed .main'); assert is_open(g, 'dlg')
+    g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.uncheck('#e-job'); g.tap('#ed .main'); assert is_open(g, 'dlg')
     assert not g.problems, g.problems
 
 def coming(b):
@@ -203,9 +203,26 @@ def coming(b):
     g.evaluate(answers([item('event', 'Juno’s first swim', date='2027-03-01')])); add(g, 'first swim'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-important'); g.tap('#ed .main'); assert 'In Coming up' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(150); assert row('Juno’s first swim')['important']
     assert not g.problems, g.problems
 
+def into_job(b):
+    # an event becomes a job with one tick, and can go back
+    g = ready(open_page(b)); row = lambda i: next(r for r in rows(g, 'items') if r['id'] == i); tid = lambda t: next(r['id'] for r in rows(g, 'items') if r['title'] == t)
+    i = tid('Playdate at the park'); g.tap(f'.day [data-a=open][data-i={i}]'); assert not g.is_checked('#e-job') and g.locator('#il').is_visible() and not g.locator('#fl').is_visible()
+    if SHOTS: g.wait_for_timeout(500); g.screenshot(path=f'{SHOTS}/into-job-before.png')
+    g.tap('#e-job'); assert g.locator('#fl').is_visible() and not g.locator('#il').is_visible()
+    if SHOTS: g.screenshot(path=f'{SHOTS}/into-job-ticked.png')
+    g.tap('#ed .main'); g.wait_for_timeout(100); r = row(i); assert (r['kind'], r['who'], r['on_date'], r['start_time'][:5]) == ('job', 'Bridget', '2026-12-31', '10:00') and g.inner_text('#toast span') == 'Now a job: Playdate at the park'
+    if SHOTS: g.evaluate("i=>document.querySelector(`.day [data-a=tick][data-i=${i}]`).scrollIntoView({block:'center'})", i); g.wait_for_timeout(500); g.screenshot(path=f'{SHOTS}/into-job-after.png')
+    g.tap(f'.day [data-a=tick][data-i={i}]'); g.wait_for_timeout(100); assert row(i)['done_at']; g.tap('#toast button'); g.wait_for_timeout(100)
+    g.tap(f'.day [data-a=open][data-i={i}]'); g.tap('#e-job'); g.tap('#ed .main'); g.wait_for_timeout(100); assert row(i)['kind'] == 'event' and g.locator(f'.day [data-a=tick][data-i={i}]').count() == 0
+    # a repeating one keeps repeating, and ticks off one day at a time
+    i = tid('Recorder lesson'); g.tap(f'.day [data-a=open][data-i={i}]'); g.tap('#e-job'); g.tap('#ed .main'); g.wait_for_timeout(100); g.tap(f'.day [data-a=tick][data-i={i}]'); g.wait_for_timeout(100); r = row(i); assert r['repeats'] == '7' and r['done_on'] == [TODAY] and not r['done_at']
+    # one that's being looked forward to, over several days: leaves that list, sits on its first day, and undo brings all of it back
+    g.tap('section[aria-label="Looking forward"] button:has-text("Beach house")'); g.tap('#p-edit'); g.tap('#e-job'); g.tap('#ed .main'); g.wait_for_timeout(100); r = row('bh'); assert r['kind'] == 'job' and not r['big'] and r['until'] is None and 'Beach house' not in g.inner_text('section[aria-label="Looking forward"]')
+    g.tap('#toast button'); g.wait_for_timeout(100); r = row('bh'); assert r['kind'] == 'event' and r['big'] and r['until'] and not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming, into_job]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

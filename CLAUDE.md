@@ -44,6 +44,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so. The check screen also warns when an event or job is already there (`twin()` in `words.js`: same words, same day or repeat; a different time or person counts as different). It only warns; nothing is blocked or merged. Siri doesn't check this yet.
 
+**Event or job:** one tick box at the top of the change box, "It's a job, to tick off when it's done" (it replaced the Kind menu). Turning an event into a job keeps the day, time, person, notes and repeats, takes it out of Coming up and Looking forward and off the Google calendar, and one over several days becomes a job on its first day. Undo, or unticking, puts it back; only undo also brings back the last day and the two lists.
+
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
 
 ## Testing
@@ -84,6 +86,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+- **Turning an event into a job** with a tick box: built 2026-12-30, waiting for Ben's yes before it goes live.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".

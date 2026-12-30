@@ -177,8 +177,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 </div></div>
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
-<label>Kind<select id="e-kind"><option value="job">Job, with a tick box</option><option value="event">Event</option></select></label>
-<label>Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
+<label class="w ck"><input id="e-job" type="checkbox">It’s a job, to tick off when it’s done</label>
+<label class="w">Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
 <label>Day<input id="e-date" type="date"></label><label>Repeats<select id="e-rep"><option value="">Never</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every fortnight</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
 <label>Starts<input id="e-time" type="time"></label><label>Ends<input id="e-end" type="time"></label>
 <label class="w" id="ul">Last day, if it’s more than one<input id="e-until" type="date"></label>
