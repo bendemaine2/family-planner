@@ -1,0 +1,11 @@
+/* The children's pages: ages, birthdays, and working out who a thing is about. Plain functions, no page access, no names (those live in the database). */
+const ABOUT=[['Sizes',['Shoes','Clothes','Nappies']],['School and care',['School or daycare','Class','Teacher']],['Health',['Doctor','Allergies','Medicine']],['Good to know',['Loves','Present ideas','Friends']]];
+const count=(n,w)=>n+' '+w+(n===1?'':'s');
+/* whole months between two days. Someone born on the 31st turns a month older on the 1st when there's no 31st */
+const months=(born,t)=>{const a=day(born),b=day(t);return(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()-(b.getDate()<a.getDate()?1:0)};
+function age(born,t){if(!born||born>t)return'';const m=months(born,t);if(m<1)return count(Math.floor(gap(born,t)/7),'week');if(m<24)return count(m,'month');return count(Math.floor(m/12),'year')+(m%12?', '+count(m%12,'month'):'')}
+function birthday(born,t){if(!born||born>t)return null;const b=day(born);let y=day(t).getFullYear(),k=key(new Date(y,b.getMonth(),b.getDate()));if(k<t||y===b.getFullYear())k=key(new Date(++y,b.getMonth(),b.getDate()));return{date:k,turns:y-b.getFullYear()}}
+/* which children a title names, by their name or anything else they're called */
+const named=(title,kids)=>kids.filter(c=>[c.name,...(c.also||'').split(',')].map(s=>s.trim()).filter(Boolean).some(s=>new RegExp('(?<!\\p{L})'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?!\\p{L})','iu').test(title))).map(c=>c.id);
+/* a person's own ticks win; otherwise go by the names in the title */
+const kidsOf=(i,kids)=>i.kids?i.kids.filter(id=>kids.some(c=>c.id===id)):named(i.title||'',kids);

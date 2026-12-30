@@ -18,6 +18,13 @@ const names = l => l && l.map(x => x.name).join(), past = [{ name: 'Vanilla ice 
 assert.equal(names(shops.shopping('milk, eggs and bread')), 'Milk,Eggs,Bread'); assert.equal(shops.shopping('Buy nappies on Wednesday'), null); assert.equal(shops.shopping('Tea party'), null);
 assert.deepEqual(['Chocolate ice cream', 'milk', 'Thickened cream', 'Birthday candles', 'Salmon'].map(at), ['Woolworths', 'Harris Farm', 'Aldi', 'Woolworths', 'Harris Farm']);
 
+/* kids.js: ages, birthdays and whose thing it is */
+const k = new Function(js_('words.js') + js_('kids.js') + ';return{age,birthday,named,kidsOf}')(), pair = [{ id: 'a', name: 'Robin', also: 'Rob, Bobbin' }, { id: 'b', name: 'Zoë', also: '' }];
+assert.deepEqual(['2026-12-10', '2026-11-30', '2025-02-28', '2023-12-29', '2020-06-30', '2027-01-01', ''].map(b => k.age(b, T)), ['2 weeks', '4 weeks', '22 months', '3 years', '6 years, 5 months', '', '']);
+assert.deepEqual(['2020-12-29', '2020-12-28', '2026-12-29', '2026-03-01'].map(b => Object.values(k.birthday(b, T)).join()), ['2026-12-29,6', '2027-12-28,7', '2027-12-29,1', '2027-03-01,1']);
+assert.deepEqual(['Rob’s party', 'Robins in the garden', 'zoë and bobbin swim', 'Rob a bank', 'Zoëtrope'].map(t => k.named(t, pair).join()), ['a', '', 'a,b', 'a', '']);
+assert.deepEqual([k.kidsOf({ title: 'Robin', kids: ['b', 'gone'] }, pair), k.kidsOf({ title: 'Robin', kids: [] }, pair)], [['b'], []]);
+
 /* reader: what we accept from Claude */
 const it = x => ({ type: 'event', title: 'dentist', amount: '', who: '', date: '2027-01-05', last_day: '', start: '15:00', end: '', repeats: 'never', do_first: false, big: false, notes: '', check: '', ...x }), one = (x, text) => clean({ items: [it(x)] }, T, text).items[0];
 assert.equal(one({}, 'dentist at 3').time, '15:00'); assert.equal(one({}, 'dentist on tuesday').time, '', 'a time nobody said is dropped');
@@ -62,4 +69,4 @@ assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.eq
 assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
 { let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
   assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
-console.log('ok   words, shops, reader, calendar copy, money, siri');
+console.log('ok   words, shops, children, reader, calendar copy, money, siri');
