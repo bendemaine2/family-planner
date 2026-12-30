@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'care')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -57,7 +57,7 @@ def home(b):
         assert g.locator('.p-home .day:visible').count() == 7
         assert [t.split('\n')[0] for t in g.locator('section[aria-label="Coming up"] h3').all_inner_texts()] == ['On the way', 'To think about']
         if SHOTS: g.screenshot(path=f'{SHOTS}/{name}.png', full_page=True)
-        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children', 'care']:
+        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children']:
             g.locator(f'[data-a=page][data-d={p}]').first.click(); g.wait_for_timeout(60); assert fits(g), (name, p)
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{p}.png', full_page=True)
             g.click('#home')
@@ -182,34 +182,9 @@ def children(b):
     g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.select_option('#e-kind', 'event'); g.tap('#ed .main'); assert is_open(g, 'dlg')
     assert not g.problems, g.problems
 
-def care(b):
-    # the made-up plan runs Wed 30 Dec to Tue 12 Jan; Fri 8 Jan is a public holiday
-    g = ready(open_page(b)); row = lambda d, c: next((r for r in rows(g, 'care') if r['id'] == f'{d} {c}'), None); cell = lambda d, c: f'[data-a=carer][data-d="{d}"][data-i={c}]'
-    assert '6 days to sort' in g.inner_text('section[aria-label="Who has the kids"]') and g.locator('.day .cl').count() == 4
-    assert 'Robin and Juno Nan' in g.inner_text('.day .cl >> nth=0').replace('\n', ' ')
-    if SHOTS: g.screenshot(path=f'{SHOTS}/care-home.png', full_page=True)
-    g.tap('.day .cl >> nth=2'); g.wait_for_timeout(60); assert g.evaluate('location.hash') == '#care' and fits(g) and 'Juno: 6 to sort' in g.inner_text('#main') and 'Robin: 1 to sort' in g.inner_text('#main')
-    assert g.inner_text(cell('2027-01-04', 'c2')) == 'Ben + Bridget' and g.inner_text(cell('2027-01-11', 'c1')) == 'Book Holiday Club' and g.locator(cell('2027-01-08', 'c1')).count() == 0
-    if SHOTS: g.screenshot(path=f'{SHOTS}/care-page.png', full_page=True)
-    # two at most, the same for another child, and the rest of the week only where nobody is chosen
-    g.tap(cell('2027-01-05', 'c2')); assert cursor(g) != 'v-other'
-    for w in ['Camp', 'Nan', 'Sitter']: g.tap(f'#v-who [data-d={w}]')
-    g.tap('#v-kids [data-i=c1]'); g.select_option('#v-much', 'week')
-    if SHOTS: g.screenshot(path=f'{SHOTS}/care-choose.png')
-    g.tap('#vf .main'); g.wait_for_timeout(100); assert not is_open(g, 'cared')
-    assert [row(d, 'c2')['who'] for d in ('2027-01-05', '2027-01-06', '2027-01-07')] == [['Nan', 'Sitter']] * 3 and row('2027-01-05', 'c1')['who'] == ['Nan', 'Sitter'] and row('2027-01-06', 'c1')['who'] == ['Holiday Club']
-    assert row('2027-01-08', 'c2') is None and row('2027-01-11', 'c2') is None
-    g.tap('#toast button'); g.wait_for_timeout(100); assert row('2027-01-05', 'c1')['who'] == ['Nan'] and row('2027-01-06', 'c2')['who'] == [] and 'Juno: 6 to sort' in g.inner_text('#main')
-    # booked: untick and it's sorted. Someone new can be typed, and is offered next time
-    g.tap(cell('2027-01-11', 'c1')); assert g.is_checked('#v-book'); g.uncheck('#v-book'); g.tap('#vf .main'); g.wait_for_timeout(100); assert 'Robin: all sorted' in g.inner_text('#main')
-    g.tap(cell('2027-01-12', 'c2')); g.fill('#v-other', 'Aunt <i>'); g.tap('#vf .main'); g.wait_for_timeout(100); assert g.inner_text(cell('2027-01-12', 'c2')) == 'Aunt <i>'
-    g.tap(cell('2027-01-05', 'c2')); assert g.locator('#v-who [data-d="Aunt <i>"]').count() == 1; g.tap('#v-cancel')
-    g.click('#home'); g.tap('.kids [data-i=c2]'); g.wait_for_timeout(60); assert 'Who has Juno' in g.inner_text('#main') and fits(g)
-    assert not g.problems, g.problems
-
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, care]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

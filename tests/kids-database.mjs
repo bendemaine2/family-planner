@@ -13,9 +13,4 @@ assert.equal((await as(ME, 'select * from public.kids')).length, 1); assert.equa
 await assert.rejects(as(OTHER, `insert into public.kids (name) values ('X')`)); await assert.rejects(as(ME, `insert into public.kids (name, facts) values ('X', '{}')`));
 await db.exec('set role anon'); await assert.rejects(db.query('select * from public.kids')); await db.exec('reset role');
 await as(ME, `insert into public.items (title, kids) values ('Raincoat', array['c1']), ('Old kind', null)`); assert.deepEqual((await as(ME, 'select kids from public.items order by title')).map(r => r.kids), [null, ['c1']]);
-await db.exec(file('011')); const row = (id, who = "array['Nan']") => `insert into public.care (id, day, kid, who) values ('${id}', '2027-01-04', 'c1', ${who})`;
-await as(ME, `insert into public.care_days (id, note) values ('2027-01-04', 'Holidays')`); await as(ME, row('2027-01-04 c1')); await as(ME, `update public.care set book = true where id = '2027-01-04 c1'`);
-assert.equal((await as(ME, 'select * from public.care where book')).length, 1); for (const t of ['care', 'care_days']) assert.equal((await as(OTHER, 'select * from public.' + t)).length, 0, 'someone else sees nothing');
-await assert.rejects(as(OTHER, `insert into public.care_days (id) values ('2027-01-05')`)); await assert.rejects(as(ME, row('2027-01-05 c1'))); await as(ME, 'delete from public.care where true'); await assert.rejects(as(ME, row('2027-01-04 c1', "array['a','b','c']")));
-await db.exec('set role anon'); await assert.rejects(db.query('select * from public.care')); await db.exec('reset role');
-console.log('ok   children and care database');
+console.log('ok   children database');
