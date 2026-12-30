@@ -71,7 +71,7 @@ function jobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='
  return tile('jobs','Jobs',`<small>${count} to do</small>`,`<div class="body"><div class="lists">${all.map(([t,a,c])=>a.length?`<div><h3 class="${c}">${t}</h3>${a.map(x=>line(...x)).join('')}</div>`:'').join('')||none}</div>${dn.length?`<details><summary>Done lately (${dn.length})</summary>${dn.map(i=>line(i,'')).join('')}</details>`:''}</div>`)}
 
 /* shopping */
-const place=s=>s.shop||'Any shop',rank=(l,x)=>{const n=l.indexOf(x);return n<0?99:n};
+const place=s=>s.shop||HOME_SHOP,rank=(l,x)=>{const n=l.indexOf(x);return n<0?99:n};
 const buy=(s,where)=>`<div class="jr ${s.needed?'':'done'}"><button class="tick" data-a="buy" data-i="${E(s.id)}" aria-pressed="${!s.needed}" aria-label="Got it: ${E(s.name)}"><i></i></button><button class="name" data-a="thing" data-i="${E(s.id)}"><span class="t">${E(s.name)}</span>${s.amount||where?`<small>${E([s.amount,where?place(s):''].filter(Boolean).join(' · '))}</small>`:''}</button></div>`;
 function shopList(){const need=shop.filter(s=>s.needed).sort((a,b)=>rank(SHOPS,a.shop)-rank(SHOPS,b.shop)||rank(SECTIONS,a.section)-rank(SECTIONS,b.section)||a.name.localeCompare(b.name)),shops=[...new Set(need.map(place))],n=x=>need.filter(s=>place(s)===x).length;
  if(page==='home')return tile('shopping','Shopping',need.length?`<small>${need.length} to buy</small>`:'',`<div class="body lists">${need.length?`<div class="row" style="margin-bottom:4px">${btn('shop','',`All ${need.length}`)}${shops.map(x=>btn('shop',x,`${E(x)} ${n(x)}`)).join('')}</div><div class="peek">${need.slice(0,4).map(s=>buy(s,true)).join('')}${need.length>4?btn('page','shopping',`See the other ${need.length-4}`,'more'):''}</div>`:`<p class="empty">Nothing to buy.</p>${btn('page','shopping','Check the usuals','more')}`}</div>`);
@@ -103,8 +103,8 @@ addEventListener('popstate',()=>live&&go(location.hash.slice(1)||'home',true));
 /* the database's column names on one side, the short names used on this page on the other */
 const fromRow=r=>({id:r.id,title:r.title,kind:r.kind,who:r.who,date:r.on_date||'',time:(r.start_time||'').slice(0,5),end:(r.end_time||'').slice(0,5),rep:r.repeats,first:r.do_first,notes:r.notes,done:r.done_at||false,doneOn:r.done_on||[],skips:r.skips||[],said:r.said,big:!!r.big,until:r.until||'',part:r.part_of||''});
 const toRow=i=>({id:i.id,title:i.title.slice(0,200),kind:i.kind,who:who(i.who),on_date:i.date||null,start_time:i.date&&i.time?i.time:null,end_time:i.date&&i.time&&i.end?i.end:null,repeats:i.date&&i.rep||'',do_first:!!i.first,notes:i.notes||'',done_at:i.done||null,done_on:i.doneOn||[],skips:i.skips||[],said:i.said||null,big:i.kind==='event'&&!!i.big,until:i.date&&!i.rep&&i.until>i.date?i.until:null,part_of:i.kind==='job'&&i.part||null});
-const fromShop=r=>({id:r.id,name:r.name,amount:r.amount,shop:r.shop,section:r.section,usual:r.usual,needed:r.needed,bought:r.bought_at||''});
-const toShop=s=>({id:s.id,name:s.name,amount:(s.amount||'').slice(0,40),shop:s.shop||'',section:s.section||'',usual:!!s.usual,needed:!!s.needed,bought_at:s.bought||null});
+const fromShop=r=>({id:r.id,name:r.name,amount:r.amount,shop:r.shop,section:r.section,usual:r.usual,needed:r.needed,chosen:!!r.chosen,bought:r.bought_at||''});
+const toShop=s=>({id:s.id,name:s.name,amount:(s.amount||'').slice(0,40),shop:s.shop||'',section:s.section||'',usual:!!s.usual,needed:!!s.needed,chosen:!!s.chosen,bought_at:s.bought||null});
 let busy=0,again;
 const put=(list,i)=>list.some(x=>x.id===i.id)?list.map(x=>x.id===i.id?i:x):[...list,i];
 async function save(i,msg,back){items=put(items,i);draw();busy++;const{error}=await sb.from('items').upsert(toRow(i));busy--;if(error){toast('That didn’t save. Please try again.');load();return false}if(i.kind==='event')soon(2500);if(msg)toast(msg,back);return true}
@@ -112,8 +112,8 @@ async function remove(i){items=items.filter(x=>x.id!==i.id);draw();busy++;const{
 async function saveShop(list,msg,back){for(const s of list)shop=put(shop,s);draw();busy++;const{error}=await sb.from('shopping').upsert(list.map(toShop));busy--;if(error){toast(error.code==='23505'?'That’s already on the list.':'That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
 async function dropShop(ids){shop=shop.filter(s=>!ids.includes(s.id));draw();busy++;const{error}=await sb.from('shopping').delete().in('id',ids);busy--;if(error){toast('That didn’t delete. Please try again.');load();return false}return true}
 /* add things to buy, reusing anything we've bought before so its shop is remembered */
-function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const old=shop.find(s=>same(s.name)===same(t.name));if(out.some(o=>same(o.name)===same(t.name)))continue;if(old){was.push(old);out.push({...old,needed:true,amount:t.amount||(old.needed?old.amount:'')})}else{const n={...t,id:crypto.randomUUID(),usual:false,needed:true,bought:''};fresh.push(n.id);out.push(n)}}
- const names=out.map(o=>o.name).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
+function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const old=shop.find(s=>same(s.name)===same(t.name));if(out.some(o=>same(o.name)===same(t.name)))continue;if(old){was.push(old);out.push({...old,needed:true,amount:t.amount||(old.needed?old.amount:''),...(t.chosen?{shop:t.shop,section:t.section,chosen:true}:old.shop?{}:shopFor(old.name,shop))})}else{const n={...known(t),...(t.shop&&(t.chosen||t.sorted)?{shop:t.shop,section:t.section}:{}),id:crypto.randomUUID(),usual:false,needed:true,bought:''};fresh.push(n.id);out.push(n)}}
+ const names=out.map(o=>`${o.name} (${place(o)})`).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
 async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t;
@@ -130,8 +130,8 @@ document.addEventListener('touchend',e=>{const t=e.target.closest?.('textarea,in
 function openEd(i,k){editing=i;occ=k||null;$('dh').textContent=i.id?'Change this':i.date?'Add to '+nice(i.date,today):'Add something big';for(const[f,v]of Object.entries({title:i.title,kind:i.kind,who:who(i.who),date:i.date,rep:i.rep,time:i.time,end:i.end,notes:i.notes,until:i.until}))$('e-'+f).value=v||'';$('e-first').checked=!!i.first;$('del').hidden=!i.id;$('skip').hidden=!(i.id&&i.rep&&k);$('e-big').checked=!!i.big;$('e-part').innerHTML='<option value="">Nothing in particular</option>'+[...bigs().map(x=>[x[0].id,x[0].title]),...goals.filter(g=>g.kind==='jobs').map(g=>[g.id,g.name])].map(([v,t])=>`<option value="${E(v)}">${E(t)}</option>`).join('');$('e-part').value=i.part||'';kindOf();$('dayd').close();$('pland').close();pop('dlg');if(!i.id&&!i.title)$('e-title').focus()}
 const form=()=>({title:$('e-title').value.trim(),kind:$('e-kind').value,who:$('e-who').value,date:$('e-date').value,rep:$('e-date').value?$('e-rep').value:'',time:$('e-date').value?$('e-time').value:'',end:$('e-date').value&&$('e-time').value?$('e-end').value:'',first:$('e-kind').value==='job'&&$('e-first').checked,notes:$('e-notes').value.trim(),until:$('e-date').value?$('e-until').value:'',big:$('e-kind').value==='event'&&$('e-big').checked,part:$('e-kind').value==='job'?$('e-part').value:''});
 const kindOf=()=>{const j=$('e-kind').value==='job';$('fl').hidden=$('pl').hidden=!j;$('bl').hidden=$('ul').hidden=j};
-function openThing(s){editing=s;$('s-del').hidden=!s.id;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,s.shop,'Any shop');choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;pop('shd')}
-const choose=(el,list,v,blank)=>{el.innerHTML=[`<option value="">${blank}</option>`,...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
+function openThing(s){editing=s;$('s-del').hidden=!s.id;$('s-name').value=s.name;$('s-amount').value=s.amount;choose($('s-shop'),SHOPS,place(s));choose($('s-section'),SECTIONS,s.section,'Other');$('s-usual').checked=s.usual;pop('shd')}
+const choose=(el,list,v,blank)=>{el.innerHTML=[blank?`<option value="">${blank}</option>`:'',...[...new Set([...list,v].filter(Boolean))].map(x=>`<option>${E(x)}</option>`)].join('');el.value=v||''};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i:id,d}=b.dataset;
  if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
  if(a==='targets'){for(const g of GROUPS)$('t-'+g).value=targets[g]||'';return pop('targd')}
@@ -184,13 +184,13 @@ $('dlg').onclose=$('shd').onclose=()=>{fixing=-1};
 $('ed').onsubmit=async e=>{e.preventDefault();const v=form();if(!v.title)return;if(fixing>=0){fixed(v);return $('dlg').close()}const old=editing.id?get(editing.id)||editing:null,n=old?{...old,...v}:{...v,id:crypto.randomUUID(),done:false};if(await save(n,old?'Saved':'Added “'+n.title+'”',()=>old?save(old):remove(n)))$('dlg').close()};
 $('s-cancel').onclick=()=>$('shd').close();
 $('s-del').onclick=async()=>{const s=editing;$('shd').close();if(await dropShop([s.id]))toast('Deleted “'+s.name+'”',()=>saveShop([s]))};
-$('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(fixing>=0){fixed({name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked});return $('shd').close()}if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
+$('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name').value.trim();if(!name)return;if(fixing>=0){fixed({name,amount:$('s-amount').value.trim(),shop:$('s-shop').value,chosen:drafts[fixing].chosen||$('s-shop').value!==drafts[fixing].shop,section:$('s-section').value,usual:$('s-usual').checked});return $('shd').close()}if(await saveShop([{...old,name,amount:$('s-amount').value.trim(),chosen:old.chosen||$('s-shop').value!==place(old),shop:$('s-shop').value,section:$('s-section').value,usual:$('s-usual').checked}],'Saved',()=>saveShop([old])))$('shd').close()};
 
 /* the bar at the top */
 const EVERY={1:'day',7:'week',14:'fortnight',m:'month',y:'year'};
 const said=o=>[o.kind==='job'?'Job':o.big?'Something to look forward to':'Event',o.date?nice(o.date,today)+(o.until?' to '+nice(o.until,today):'')+(o.rep?', then every '+EVERY[o.rep]:''):'no day yet',o.time?clock(o.time)+(o.end?' to '+clock(o.end):''):'',o.who||(o.kind==='job'?'nobody yet':''),o.first?'do first':''].filter(Boolean).join(' · ');
 const heard=v=>page==='shopping'?shopping(v)||things(v):shopping(v);
-const known=t=>shop.find(s=>same(s.name)===same(t.name))||t;
+const known=t=>({...t,...shopFor(t.name,shop)});
 /* a plain list of things we know, like "milk and eggs", needs no thinking about */
 const groceries=v=>{const l=heard(v);return l?.length&&l.every(t=>shop.some(s=>same(s.name)===same(t.name))||WHOLE.some(r=>r.test(t.name)))?l:null};
 function hint(){if(sorting)return;const v=$('q').value.trim();$('q').placeholder=page==='shopping'?'Add to the shopping list':'Add anything';if(!v){$('read').textContent=page==='shopping'?'Try “milk, eggs and 2 packs of nappies”':'Try “Swimming every Friday at 4pm” or “milk, eggs and bread”';return}
@@ -213,10 +213,11 @@ $('mic').onclick=()=>{if(ear){const r=ear;try{r.stop()}catch{}setTimeout(()=>{if
  try{r.start()}catch{clearTimeout(wait);clearTimeout(early);noEar('Voice isn’t working just now.')}};
 /* Claude works out what was meant, then the person checks it. If Claude can't be reached, the simple rules in words.js have a go. */
 const WHY={credit:'Claude’s credit has run out, so I’ve had a simpler go at this.',key:'Claude isn’t connected, so I’ve had a simpler go at this.',limit:'That’s a lot for one day, so I’ve had a simpler go at this.'};
-const toBuy=(name,amount,check='')=>{const t={name,amount,...(guess(name)||{shop:'',section:''})},k=known(t);return{buy:true,name,amount,shop:k.shop,section:k.section,check}};
+/* the shop they named, then where we've bought it before, then where Claude thinks, then the rules */
+const toBuy=(name,amount,check='',said={})=>{const had=shop.some(s=>s.shop&&same(s.name)===same(name));return{buy:true,name,amount,check,...(said.named?{chosen:true}:{}),...(said.shop&&(said.named||!had)?{shop:said.shop,section:said.section||''}:shopFor(name,shop))}};
 const roughly=v=>{const l=heard(v);return l?.length?l.map(t=>toBuy(t.name,t.amount)):[read(v,today)]};
-async function meaning(v){let r;try{r=await Promise.race([sb.functions.invoke('reader',{body:{text:v,today,page}}),new Promise((_,no)=>setTimeout(no,14000))])}catch{}
- const d=r&&!r.error&&r.data;if(d?.ok)return{note:d.reply||'',list:d.items.map(({type,...i})=>type==='shopping'?toBuy(i.title,i.amount,i.check):{...i,kind:type})};
+async function meaning(v){let r;try{r=await Promise.race([sb.functions.invoke('reader',{body:{text:v,today,page,shops:true}}),new Promise((_,no)=>setTimeout(no,14000))])}catch{}
+ const d=r&&!r.error&&r.data;if(d?.ok)return{note:d.reply||'',list:d.items.map(({type,...i})=>type==='shopping'?toBuy(i.title,i.amount,i.check,i):{...i,kind:type})};
  return{note:(WHY[d?.reason]||'I couldn’t reach Claude, so I’ve had a simpler go at this.')+' Please check it.',list:roughly(v)}}
 let drafts=[],fixing=-1,sorting=false,words='';
 const thinking=on=>{sorting=on;$('go').disabled=on;$('go').textContent=on?'Sorting…':'Add';$('mic').disabled=on;if(on)$('read').textContent='Working out what you mean…';else hint()};
@@ -225,15 +226,16 @@ $('add').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v
  $('q').blur();thinking(true);const m=await meaning(v);if(!live)return;thinking(false);if($('q').value.trim()!==v)return; /* they've changed it since */
  if(!m.list.length){$('read').textContent=m.note||'I couldn’t make anything of that. Try saying it another way.';return}
  words=v;drafts=m.list.map(d=>({...d,id:crypto.randomUUID()}));$('c-note').textContent=m.note;drawDrafts();pop('chk')};
-function drawDrafts(){$('c-list').innerHTML=drafts.map((d,n)=>`<div class="jr"><button class="name" data-a="fix" data-d="${n}"><span class="t">${E(d.buy?d.name:d.title)}</span><small>${E(d.buy?['Shopping',d.amount,place(d)].filter(Boolean).join(' · '):said({...d,who:d.kind==='job'?' ':d.who}).replace(' ·  ',''))}</small>${d.notes?`<small>${E(d.notes)}</small>`:''}${d.check?`<small class="ck2">${E(d.check)}</small>`:''}</button>${d.kind==='job'?`<button class="who ${who(d.who)||'none'}" data-a="dwho" data-d="${n}" aria-label="${E(d.title)}: ${who(d.who)||'nobody yet'}. Change who">${who(d.who)||'Who?'}</button>`:''}<button class="x" data-a="drop" data-d="${n}" aria-label="Leave out: ${E(d.buy?d.name:d.title)}">×</button></div>`).join('');$('c-save').textContent=drafts.length>1?`Save all ${drafts.length}`:'Save'}
+function drawDrafts(){$('c-list').innerHTML=drafts.map((d,n)=>`<div class="jr"><button class="name" data-a="fix" data-d="${n}"><span class="t">${E(d.buy?d.name:d.title)}</span><small>${E(d.buy?['Shopping',d.amount].filter(Boolean).join(' · '):said({...d,who:d.kind==='job'?' ':d.who}).replace(' ·  ',''))}</small>${d.notes?`<small>${E(d.notes)}</small>`:''}${d.check?`<small class="ck2">${E(d.check)}</small>`:''}</button>${d.kind==='job'?`<button class="who ${who(d.who)||'none'}" data-a="dwho" data-d="${n}" aria-label="${E(d.title)}: ${who(d.who)||'nobody yet'}. Change who">${who(d.who)||'Who?'}</button>`:''}${d.buy?`<select class="at" data-shop="${n}" aria-label="Shop for ${E(d.name)}">${[...new Set([...SHOPS,place(d)])].map(x=>`<option${x===place(d)?' selected':''}>${E(x)}</option>`).join('')}</select>`:''}<button class="x" data-a="drop" data-d="${n}" aria-label="Leave out: ${E(d.buy?d.name:d.title)}">×</button></div>`).join('');$('c-save').textContent=drafts.length>1?`Save all ${drafts.length}`:'Save'}
 function fix(n){const d=drafts[n];if(d.buy)openThing({...d,id:''});else{openEd({...d,id:''});$('dh').textContent='Change this'}fixing=n}
 function fixed(v){drafts[fixing]={...drafts[fixing],...v,check:''};drawDrafts()}
+$('c-list').onchange=e=>{const n=e.target.dataset.shop;if(n!==undefined){Object.assign(drafts[n],{shop:e.target.value,chosen:true})}};
 $('c-back').onclick=()=>$('chk').close();
 $('c-save').onclick=async()=>{const b=$('c-save');if(b.disabled)return;b.disabled=true;const bad=()=>{b.disabled=false;$('c-note').textContent='That didn’t save. Please try again.';drawDrafts()},names=drafts.map(d=>d.buy?d.name:d.title),undo=[];
  const buys=drafts.filter(d=>d.buy),news=drafts.filter(d=>!d.buy).map(({check,...d})=>({...d,said:words,done:false}));
  if(news.length){busy++;const{error}=await sb.from('items').upsert(news.map(toRow));busy--;if(error)return bad();for(const n of news)items=put(items,n);if(news.some(n=>n.kind==='event'))soon(2500);
   undo.push(async()=>{const ids=news.map(n=>n.id);items=items.filter(i=>!ids.includes(i.id));draw();busy++;const{error}=await sb.from('items').delete().in('id',ids);busy--;if(error){toast('That didn’t delete. Please try again.');load()}})}
- if(buys.length){const a=await addShop(buys.map(({buy,check,id,...t})=>t));if(!a)return bad();undo.push(a.undo)}
+ if(buys.length){const a=await addShop(buys.map(({buy,check,id,...t})=>({...t,sorted:true})));if(!a)return bad();undo.push(a.undo)}
  b.disabled=false;drafts=[];$('chk').close();$('q').value='';hint();if(person!=='Everyone'&&news.some(n=>!mine(n))){person='Everyone';keep()}draw();toast('Added: '+names.join(', '),async()=>{for(const u of undo)await u()})};
 const shift=n=>{if(!n)start=today;else if(mode==='month'){const d=day(start.slice(0,8)+'01');d.setMonth(d.getMonth()+n);start=key(d)}else start=plus(start,7*n);draw()};
 setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;today=n;if(live){draw();hint()}}},30000);

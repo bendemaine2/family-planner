@@ -23,12 +23,21 @@ const fields = {
   date: str, last_day: str, start: str, end: str, repeats: one('never', 'weekly', 'fortnightly', 'monthly', 'yearly', 'daily'),
   do_first: { type: 'boolean' }, big: { type: 'boolean' }, notes: str, check: str,
 };
-export const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['items', 'reply'],
-  properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(fields), properties: fields } }, reply: str },
-};
+const SHOPS = ['Woolworths', 'Aldi', "Panetta's", 'Harris Farm', 'Health food store'];
+const SECTIONS = ['Fruit and veg', 'Bakery', 'Meat and fish', 'Dairy', 'Tins and jars', 'Sauces and oils', 'Spreads', 'Breakfast', 'Pantry', 'Tea and coffee', 'Chilled and frozen', 'Drinks', 'Baby', 'Household', 'Bathroom'];
+const schema = withShops => { const f = withShops ? { ...fields, shop: one('', ...SHOPS), section: one('', ...SECTIONS), shop_named: { type: 'boolean' } } : fields;
+  return { type: 'object', additionalProperties: false, required: ['items', 'reply'],
+    properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(f), properties: f } }, reply: str } } };
+/* Where each thing gets bought: their usual split, then what they've picked before, which matters more */
+const line = (t, l) => l.length ? `${t}\n${SHOPS.map(s => [s, l.filter(b => b.shop === s).map(b => String(b.name).replace(/\s+/g, ' ').slice(0, 40))]).filter(x => x[1].length).map(([s, n]) => `${s}: ${n.join(', ')}`).join('\n')}\n` : '';
+const shopRules = s => `- shop, section: shopping only. If they name a shop, use it. Otherwise go by these, the first one that settles it:
+${line('1. Shops they picked themselves. Follow these for the same thing and for close relatives of it (if they moved one kind of ice cream, other ice cream goes there too):', s.bought.filter(b => b.chosen))}2. Their usual split: ${s.rules}
+${line('3. Where other things have gone before:', s.bought.filter(b => !b.chosen))}4. Woolworths, when nothing above settles it. Never leave shop empty for shopping, and never ask about it in check.
+shop_named: true only if they said the shop's name for this thing.
+section is where it sits in a supermarket: frozen potato gems are "Chilled and frozen", not "Fruit and veg".
+`;
 
-export const system = (today, about, speaker, page) => `You sort what a parent types or says into a family planner. Ben and Bridget are the parents and live in Australia. ${about}
+export const system = (today, about, speaker, page, shops) => `You sort what a parent types or says into a family planner. Ben and Bridget are the parents and live in Australia. ${about}
 ${speaker ? `${speaker} is speaking, so "I", "me" and "my" mean ${speaker}.` : ''}
 The words may come from speech recognition, so expect missing punctuation and misheard words.
 
@@ -42,7 +51,7 @@ ${page === 'shopping' ? 'They are looking at the shopping list, so a bare thing 
 Fields (use "" when it doesn't apply):
 - title: short and natural, first letter capital, Australian spelling. Leave out the day, time, repeats and the parent who is doing it, because they have their own fields. Keep children's and other people's names, and places. "Sam has a party at the park on the 16th" is "Sam's party at the park". For shopping, just the product: "Milk". For a reminder, say what to do: "remind Ben about the forms" is "Remember the forms".
 - amount: shopping only, such as "2 packs".
-- who: for a job, the parent who has to do it. For an event, the parent it is for. "Remind Bridget to..." is Bridget. "Remind me" and "I need to" are the speaker. If nobody is named, who is "", even though someone is speaking: "ring the plumber", "pay the rates", "can you put the bins out" and "we need to..." are all "". "Both" only when both parents are named or they say "both of us". Things for the children are "" unless a parent is named.
+${shops ? shopRules(shops) : ''}- who: for a job, the parent who has to do it. For an event, the parent it is for. "Remind Bridget to..." is Bridget. "Remind me" and "I need to" are the speaker. If nobody is named, who is "", even though someone is speaking: "ring the plumber", "pay the rates", "can you put the bins out" and "we need to..." are all "". "Both" only when both parents are named or they say "both of us". Things for the children are "" unless a parent is named.
 - date: YYYY-MM-DD, the first day it happens, looked up in the calendar below. A job with a deadline takes the deadline. If only a week was said, use the Monday of that week and put "Which day that week?" in check; the "second week of March" is the second Monday-to-Sunday week that starts in March. If a day is said without a month, use the next one coming up, never one that has passed. If no day was said, "".
 - last_day: YYYY-MM-DD, only for an event that runs over more than one day.
 - start, end: 24-hour HH:MM. "Half eight" is 08:30. With no am or pm, choose what makes sense for a family: a school lesson at 4 is 16:00, dinner at 7 is 19:00, swimming at 8:30 on Saturday is 08:30. Never make up a time: if they said only "morning", "night" or "after school", start is "" and that part of the day goes in notes.
@@ -69,7 +78,7 @@ export function clean(out, today, text = '1') {
   const items = [];
   for (const i of (Array.isArray(out?.items) ? out.items : []).slice(0, 25)) {
     let title = tidy(i.title, 200); if (!title) continue; title = title[0].toUpperCase() + title.slice(1);
-    if (i.type === 'shopping') { items.push({ type: 'shopping', title: title.slice(0, 80), amount: tidy(i.amount, 40), check: tidy(i.check, 160) }); continue }
+    if (i.type === 'shopping') { items.push({ type: 'shopping', title: title.slice(0, 80), amount: tidy(i.amount, 40), check: tidy(i.check, 160), ...('shop' in i ? { shop: SHOPS.includes(i.shop) ? i.shop : SHOPS[0], section: SECTIONS.includes(i.section) ? i.section : '', named: !!i.shop_named && SHOPS.includes(i.shop) } : {}) }); continue }
     let event = i.type === 'event', check = tidy(i.check, 160);
     const date = isDay(i.date) ? i.date : ''; if (i.date && !date) check ||= 'I couldn\u2019t work out the day';
     if (date && date < today) check ||= 'This day has already passed';
@@ -81,14 +90,14 @@ export function clean(out, today, text = '1') {
   return { items, reply: tidy(out?.reply, 300) };
 }
 
-export async function ask({ text, today, page, about, speaker, key: apiKey, opt = {} }, http = fetch) {
+export async function ask({ text, today, page, about, speaker, shops, key: apiKey, opt = {} }, http = fetch) {
   const r = await http('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal: AbortSignal.timeout(12000),
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: 'claude-haiku-5-5', max_tokens: 6000, ...(opt.think ? {} : { thinking: { type: 'disabled' } }),
-      system: system(today, about, speaker, page), messages: [{ role: 'user', content: `<said>${text.replace(/<\/?said>/gi, '')}</said>` }],
-      output_config: { effort: opt.effort || 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      system: system(today, about, speaker, page, shops), messages: [{ role: 'user', content: `<said>${text.replace(/<\/?said>/gi, '')}</said>` }],
+      output_config: { effort: opt.effort || 'low', format: { type: 'json_schema', schema: schema(!!shops) } },
     }),
   });
   const body = await r.json().catch(() => null);

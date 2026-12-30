@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({})), text = String(b.text || '').trim().slice(0, 2000);
     if (!text) return say(400, { ok: false });
     const today = isDay(b.today) ? b.today : new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-    const { items, reply, usage } = await ask({ text, today, page: String(b.page || ''), about: who.about, speaker: who.speaker || String(b.opt?.speaker || ''), key, opt: req.headers.get('x-copy-token') ? b.opt : {} });
+    const { items, reply, usage } = await ask({ text, today, page: String(b.page || ''), about: who.about, shops: b.shops ? { rules: who.shops || '', bought: who.bought || [] } : null, speaker: who.speaker || String(b.opt?.speaker || ''), key, opt: req.headers.get('x-copy-token') ? b.opt : {} });
     return say(200, { ok: true, items, reply, ...(req.headers.get('x-copy-token') ? { usage } : {}) });
   } catch (e) {
     console.error(e instanceof Error ? e.message : e);

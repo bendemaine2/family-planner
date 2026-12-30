@@ -25,6 +25,11 @@ const RULES=[
 const WHOLE=RULES.filter(r=>!r[0].startsWith('ice cream')).map(r=>new RegExp('^(?:'+r[0].replace(/(?:tinned|canned|tins\? of|cans\? of|frozen) \[a-z \]\+\|?/g,'')+')$','i')).concat(/^ice cream$|^pizzas?$/i);
 RULES.forEach((r,i)=>RULES[i]=(([w,shop,section])=>({any:new RegExp('\\b(?:'+w+')\\b','i'),end:new RegExp('(?:^|\\s)(?:'+w+')$','i'),shop,section}))(r));
 const guess=(name,end)=>{const r=RULES.find(r=>r[end?'end':'any'].test(name));return r?{shop:r.shop,section:r.section}:null};
+/* Every thing gets a shop. A shop somebody picked for something similar beats the rules above; Woolworths is where the rest goes. */
+const HOME_SHOP='Woolworths';
+function shopFor(name,past=[]){const exact=past.find(s=>s.shop&&same(s.name)===same(name));if(exact)return{shop:exact.shop,section:exact.section};
+ const g=guess(name),last=n=>same(n).replace('ice cream','icecream').split(' ').at(-1),alike=past.find(s=>s.chosen&&s.shop&&last(s.name)===last(name));
+ return alike?{shop:alike.shop,section:alike.section||g?.section||''}:{shop:g?.shop||HOME_SHOP,section:g?.section||''}}
 const same=n=>n.toLowerCase().replace(/[’']/g,'').replace(/ies$/,'y').replace(/(o|ch|sh)es$/,'$1').replace(/([^s])s$/,'$1');
 /* "2 packs of nappies" -> Nappies, 2 packs */
 function thing(t){let s=t.trim().replace(/[’]/g,"'").replace(/^(?:some|more|a few|a|an|the|any)\s+/i,'').replace(/[.!]+$/,''),amount='';
@@ -45,4 +50,4 @@ function shopping(text){const t=text.trim().replace(/[.!]+$/,'');let m=t.match(/
  m=t.match(/^(?:(?:we|i)\s+need(?:\s+to\s+(?:buy|get))?|need(?:\s+to\s+(?:buy|get))?|buy|get|grab|pick up)\s+(.+)$/i);const rest=m?m[1]:t,o=read(rest,'2026-01-01');
  if(o.date||o.time||o.who||o.first||!m&&VERB.test(rest)||/\b(?:for|to|with|from|at|about)\b/i.test(rest))return null;
  const a=pieces(rest);return a.length&&a.every(p=>p.split(/\s+/).length<=5&&guess(p.trim(),!m))?things(rest):null}
-if(typeof module!=="undefined")module.exports={shopping,thing,things,guess,same,SHOPS,SECTIONS};
+if(typeof module!=="undefined")module.exports={shopFor,shopping,thing,things,guess,same,SHOPS,SECTIONS};
