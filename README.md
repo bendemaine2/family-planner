@@ -10,6 +10,10 @@ One shared list of events and jobs for the family.
 - `supabase/functions/money-refresh` adds up PocketSmith four times a day. Keeps totals and regular bills only. Needs the secret `POCKETSMITH_KEY`.
 - `supabase/migrations` how the database is built. The two allowed emails live only in the database.
 
+- `supabase/functions/reader` sends a sentence to Claude and returns events, jobs and shopping. Needs the secret `ANTHROPIC_API_KEY`.
+- `tests` checks the app with made-up data
+- `CLAUDE.md` how it all fits together, for whoever builds it next
+
 No build step. Vercel serves the files as they are.
 
 ## How changes go live

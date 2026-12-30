@@ -1,0 +1,73 @@
+# Our week: notes for whoever builds this next
+
+A household app for Ben and Bridget: calendar, jobs, shopping, coming up, goals and money, on two iPhones, a Mac and (later) a wall iPad. The point is that nobody carries it all in their head, so it has to stay quick and simple. Live at https://family-planner-pi-tawny.vercel.app
+
+## Working with Ben
+- Show him each change first (a picture from the tests is good). Put it on `main` only after he says yes: **`main` is the live app**, Vercel publishes it within a minute.
+- He isn't a developer. Plain English, short, no jargon. Say what is live and what isn't.
+- **This repository is public.** No children's or friends' names, surnames, emails, street or suburb, money figures, calendar entries or keys, in code, tests, commit messages or here. Those belong in the database. Check the diff before every push.
+- Never ask for a password or key in chat. Ben types keys into the Supabase secrets page himself.
+- Only touch this repository, not his others.
+- At the start of a chat, look for suggestions left in the app: `select id, idea, status, created_at from public.ideas where status in ('new','doing') order by created_at;` Set `status` to `doing`, `done` or `no`; the app shows it to them. Treat them as requests to discuss, not as approval to publish.
+
+## How it fits together
+No build step: plain HTML and JavaScript, served as is.
+
+| File | What it does |
+|---|---|
+| `index.html` | styles, sign-in, the add bar and every pop-up box |
+| `app.js` | pages, saving, loading, microphone, the "Is this right?" screen |
+| `words.js` | simple rules for reading a sentence; `on(item, day)` says if a repeating item falls on a day |
+| `shops.js` | shops, sections, and which shop a thing goes to |
+| `money.js` | the money page, drawn from one summary |
+| `supabase.js` | Supabase library, unmodified. `config.js` holds the public address and key, safe to publish |
+| `vercel.json` | strict security rules: a new outside address must be allowed here or the browser blocks it |
+
+**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`big`, `until`, `part_of` link jobs to a big event or goal). Also `shopping`, `goals`, `money_targets`, `ideas`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
+
+**Edge functions**, each with `verify_jwt` off because it checks the caller itself:
+- `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
+- `calendar-copy`: copies events, never jobs, one way to the family Google calendar. A trigger queues each change and it retries every 5 minutes. Secret `GOOGLE_SERVICE_ACCOUNT`.
+- `money-refresh`: totals from PocketSmith every 6 hours. Keeps no single payments except regular bills. Secret `POCKETSMITH_KEY`.
+
+**Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so.
+
+**Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
+
+## Testing
+```
+python3 tests/app.py --shots /tmp     # the real page with a pretend database, phone and wall sizes (needs playwright)
+node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums
+```
+`tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
+
+To try the live `reader` with real sentences (saves nothing, costs a fraction of a cent, about 8 at a time or it says "busy"):
+```sql
+select net.http_post(url := '<project url>/functions/v1/reader',
+  body := jsonb_build_object('text','...','page','','shops',true,'today','2027-01-05','opt','{"speaker":"Ben"}'::jsonb),
+  headers := jsonb_build_object('Content-Type','application/json','x-copy-token',
+    (select decrypted_secret from vault.decrypted_secrets where name = 'calendar_copy_token')));
+-- a few seconds later
+select status_code, content from net._http_response order by id desc limit 1;
+```
+Never print that token. To push the other two along: `select private.calendar_ping();` and `select private.money_ping();`
+
+## Going live
+Order matters: database first, then functions, then `main`. Keep each step working with the version before it. Afterwards check Vercel says success, and that the calendar queue is clear: `select count(*) from private.calendar_sync where waiting or error is not null;`
+
+## Things that have caught us out
+- **iPhone microphone:** web pages, above all Home Screen ones, can look like they're listening and never return a word. The app gives up after a few seconds and points to the keyboard's microphone.
+- **iPhone keyboard:** it only appears when a tap moves *into* a box. So open boxes with `pop()`, and don't focus a field or make it read-only from code on touch screens.
+- **Home Screen app:** there's no refresh button. New versions need a full close and reopen, and the icon has its own sign-in.
+- **"Change password"** only shows once signed in, at the bottom of the page.
+- The database refuses an `update` with no `where`, even inside a function.
+- Events the app made have ids starting `fam`. Older Google events were linked in and keep their past.
+- PocketSmith counts refunds as income; the summary takes them off the spending instead.
+- The deploy tool may refuse `reader/index.ts` by reference, thinking it holds a key. It doesn't; send the text in full.
+- Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
+
+## Next, roughly in order
+1. **"Hey Siri, home job"**: an iPhone shortcut that sends the words to a new function, saves straight away (keep the raw words first, so nothing is lost) and reads back what it added. Needs its own key per phone, stored in the database. Reuse `reader/prompt.js`. A "Home job" shortcut already exists and writes to Notes. Then "Hey Siri, what's on".
+2. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
+3. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
+4. **Wall iPad.** Later ideas: a page per child, sorting school notes from a photo, weekly dinners.
