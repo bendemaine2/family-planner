@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'shops', 'microphone', 'passwords', 'siri', 'meals')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -57,7 +57,7 @@ def home(b):
         assert g.locator('.p-home .day:visible').count() == 7
         assert [t.split('\n')[0] for t in g.locator('section[aria-label="Coming up"] h3').all_inner_texts()] == ['On the way', 'To think about']
         if SHOTS: g.screenshot(path=f'{SHOTS}/{name}.png', full_page=True)
-        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money']:
+        for p in ['looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children']:
             g.locator(f'[data-a=page][data-d={p}]').first.click(); g.wait_for_timeout(60); assert fits(g), (name, p)
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{p}.png', full_page=True)
             g.click('#home')
@@ -121,9 +121,9 @@ def meals(b):
     # a dinner for a day, from the list, typed, and from the recipe itself
     g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
     g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
-    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#k-day') == '2027-01-01'; g.select_option('#k-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#k-close')
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#o-close')
     assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
-    g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#k-close')
+    g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#o-close')
     # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
     pic = lambda w, h: dict(name='s.png', mimeType='image/png', buffer=base64.b64decode(g.evaluate("([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.toDataURL().split(',')[1]}", [w, h])))
     got = dict(name='Pea risotto', serves='4', method='Fry the onion.\nStir in the rice.', note='', ingredients=[dict(name='Arborio rice', amount='300g', shop='Harris Farm', section='Pantry', staple=False), dict(name='Salt', amount='', shop='Woolworths', section='Pantry', staple=True)])
@@ -133,7 +133,7 @@ def meals(b):
     g.fill('#r-ing', 'Arborio rice, 350g\nSalt\n2 lemons'); g.click('#r-save'); g.wait_for_timeout(100); r = next(r for r in rows(g, 'recipes') if r['name'] == 'Pea risotto')
     assert [(i['name'], i['amount'], i['shop'], i['staple']) for i in r['ingredients']] == [('Arborio rice', '350g', 'Harris Farm', False), ('Salt', '', 'Woolworths', True), ('Lemons', '2', '', False)]
     # deleting one keeps the dinner's name, and undo puts it all back
-    g.click('[data-a=cook][data-i=r1]'); g.click('#k-edit'); assert not g.locator('#r-shots').is_visible(); g.click('#r-del'); g.wait_for_timeout(80); assert 'Beef tacos' in g.inner_text('[data-a=dinner] >> nth=0') and g.locator('[data-a=cook][data-i=r1]').count() == 0
+    g.click('[data-a=cook][data-i=r1]'); g.click('#o-edit'); assert not g.locator('#r-shots').is_visible(); g.click('#r-del'); g.wait_for_timeout(80); assert 'Beef tacos' in g.inner_text('[data-a=dinner] >> nth=0') and g.locator('[data-a=cook][data-i=r1]').count() == 0
     g.click('#toast button'); g.wait_for_timeout(100); assert g.locator('[data-a=cook][data-i=r1]').count() == 1 and next(m for m in rows(g, 'meals') if m['id'] == '2026-12-29')['recipe'] == 'r1'
     assert fits(g) and not g.problems, g.problems
 
@@ -145,9 +145,35 @@ def siri(b):
     if SHOTS: g.evaluate("document.getElementById('sirid').style.maxHeight='none'"); g.set_viewport_size({'width': 390, 'height': 1500}); g.screenshot(path=f'{SHOTS}/siri.png'); g.set_viewport_size({'width': 390, 'height': 844}); g.evaluate("document.getElementById('sirid').style.maxHeight=''")
     g.click('#y-close'); assert not is_open(g, 'sirid'); g.wait_for_timeout(60); assert g.evaluate("document.getElementById('y-key').textContent") == ''; assert not g.problems, g.problems
 
+def children(b):
+    g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); body = lambda: g.inner_text('#main')
+    assert g.locator('.kids button').count() == 3 and '3 years, 9 months' in g.inner_text('.kids')
+    g.tap('.kids [data-i=c1]'); g.wait_for_timeout(60); assert fits(g) and g.evaluate('location.hash') == '#children/c1' and not g.locator('#people').is_visible()
+    for t in ['Turning 7', 'Robin’s dentist', 'Label Rob’s lunchbox', 'Every Friday, 4 pm', 'Still right?']: assert t in body(), t
+    assert 'Juno starts preschool' not in body() and 'Nappies' not in body()
+    if SHOTS: g.screenshot(path=f'{SHOTS}/child-phone.png', full_page=True)
+    g.tap('.pick [data-i=c2]'); g.wait_for_timeout(60); assert 'Juno starts preschool' in body() and 'Every Friday' in body() and 'dentist' not in body()
+    # change a size, which also says it was checked today, then undo it
+    g.tap('.sizes button'); g.fill('#f-v', '26'); g.tap('#ff .main'); g.wait_for_timeout(100); assert kid('c2')['facts'] == [dict(s='Sizes', k='Shoes', v='26', at=TODAY)]
+    g.tap('#toast button'); g.wait_for_timeout(100); assert kid('c2')['facts'][0]['v'] == '24'
+    g.tap('[data-a=newfact][data-i=Doctor]'); assert cursor(g) == '' and g.input_value('#f-k') == 'Doctor'; g.fill('#f-v', 'Dr <b>Made Up</b>'); g.tap('#ff .main'); g.wait_for_timeout(100); assert 'Dr <b>Made Up</b>' in body()
+    # a birthday to plan, and jobs added from the page belong to the child without naming them
+    g.tap('[data-a=bday]'); assert g.input_value('#e-title') == 'Juno’s birthday' and g.is_checked('#e-big'); g.tap('#ed .main'); g.wait_for_timeout(100); assert 'Birthday plans' in body()
+    g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Buy a raincoat'); g.tap('#ed .main'); g.wait_for_timeout(100); assert next(r for r in rows(g, 'items') if r['title'] == 'Buy a raincoat')['kids'] == ['c2'] and 'Buy a raincoat' in body()
+    g.evaluate(answers([item('job', 'Hem the trousers'), item('job', 'Ring about Robin')])); add(g, 'two things'); g.wait_for_selector('#chk[open]'); assert 'about Juno' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(120)
+    assert {r['title']: r['kids'] for r in rows(g, 'items') if r['said'] == 'two things'} == {'Hem the trousers': ['c2'], 'Ring about Robin': None}
+    # a person's ticks beat the name in the title
+    g.tap('[data-a=plan][data-i]:has-text("preschool")'); g.tap('#p-edit'); g.tap('#e-kids [data-i=c2]'); g.tap('#e-kids [data-i=c3]'); g.tap('#ed .main'); g.wait_for_timeout(100); assert 'preschool' not in body()
+    g.tap('[data-a=kidedit][data-d=new]'); g.fill('#k-name', 'Wren'); g.fill('#k-born', '2026-12-20'); g.tap('#kf .main'); g.wait_for_timeout(100); assert '1 week old' in body() and g.locator('.pick button').count() == 4 and fits(g)
+    g.tap('[data-a=kidedit][data-d=""]'); g.tap('#k-del'); g.wait_for_timeout(100); assert len(rows(g, 'kids')) == 3
+    g.go_back(); g.wait_for_timeout(60); assert 'Juno' in g.inner_text('.top h2'); g.click('#home')
+    # an event needs a day, or it would show nowhere
+    g.evaluate("go=>location.hash"); g.tap('.kids [data-i=c3]'); g.tap('[data-a=kidadd]'); g.fill('#e-title', 'Check-up'); g.select_option('#e-kind', 'event'); g.tap('#ed .main'); assert is_open(g, 'dlg')
+    assert not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, shops, microphone, passwords, siri, meals]:
+    for t in [home, empty, check_screen, shops, microphone, passwords, siri, meals, children]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

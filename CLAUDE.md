@@ -1,6 +1,6 @@
 # Our week: notes for whoever builds this next
 
-A household app for Ben and Bridget: calendar, jobs, meals, shopping, coming up, goals and money, on two iPhones, a Mac and (later) a wall iPad. The point is that nobody carries it all in their head, so it has to stay quick and simple. Live at https://family-planner-pi-tawny.vercel.app
+A household app for Ben and Bridget: calendar, jobs, meals, shopping, coming up, the children, goals and money, on two iPhones, a Mac and (later) a wall iPad. The point is that nobody carries it all in their head, so it has to stay quick and simple. Live at https://family-planner-pi-tawny.vercel.app
 
 ## Working with Ben
 - Show him each change first (a picture from the tests is good). Put it on `main` only after he says yes: **`main` is the live app**, Vercel publishes it within a minute.
@@ -21,10 +21,11 @@ No build step: plain HTML and JavaScript, served as is.
 | `shops.js` | shops, sections, and which shop a thing goes to |
 | `meals.js` | recipe lines, adding amounts up, and what a few recipes need between them |
 | `money.js` | the money page, drawn from one summary |
+| `kids.js` | the children's pages: ages, birthdays, and which child a thing is about |
 | `supabase.js` | Supabase library, unmodified. `config.js` holds the public address and key, safe to publish |
 | `vercel.json` | strict security rules: a new outside address must be allowed here or the browser blocks it |
 
-**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`big`, `until`, `part_of` link jobs to a big event or goal). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
+**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`big`, `until`, `part_of` link jobs to a big event or goal). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`, `kids`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
 
 **Edge functions**, each with `verify_jwt` off because it checks the caller itself:
 - `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
@@ -37,6 +38,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Siri:** a loop, as Ben asked: Siri repeats back what it added, asks for anything else or anything to fix, and stops at "no" or "that's all". Each turn saves straight away, so walking off loses nothing. Corrections can only touch what that conversation added (`private.siri_chats`). Exact words are kept 30 days in `private.siri_said`. If Claude can't be reached, the words go on the jobs list as they are. Each person makes their own key in the app ("Set up Siri"); only a scrambled copy is stored, and a new key turns the old one off. The shortcut stops when the answer contains `done`. To try a sentence without saving, post `{"words","today","made":[],"shopping":[]}` to `siri` with the `x-copy-token` header, as for `reader` below.
 
+**Children:** one row each in `kids` (name, other names, birthday, and `facts`: sizes, school, health, good to know). An event or job shows on a child's page if its title has one of their names. `items.kids` is only filled when a person ticks "About" themselves or adds from that child's page, and then it wins over the title (an empty list means nobody). Jobs belonging to a child's event show too. Sizes ask "Still right?" after 120 days; saving counts as checking. Tests use invented children: keep real names out of here.
+
 **Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so.
 
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
@@ -48,6 +51,7 @@ python3 tests/app.py siri shops       # just the named ones
 node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums, Siri
 node tests/meals-database.mjs         # the same for recipes and dinners
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
+node tests/kids-database.mjs           # the same for the children: only the family gets in
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
 
@@ -77,8 +81,9 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Meals** go live, once Ben says yes: run `009_meals.sql`, deploy `recipe` (both files, `verify_jwt` off), try it on a made-up screenshot with the `x-copy-token` header (body `{"images":["<jpeg as base64>"]}`), then `main`. Reading a real picture hasn't been tried yet. Then try it on both iPhones. Ideas: recipes from a link, dinners on the calendar.
 3. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
 4. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
-5. **Wall iPad.** Later ideas: a page per child, sorting school notes from a photo.
+5. **Wall iPad.** Later ideas: sorting school notes from a photo.
