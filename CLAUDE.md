@@ -29,6 +29,9 @@ No build step: plain HTML and JavaScript, served as is.
 - `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
 - `calendar-copy`: copies events, never jobs, one way to the family Google calendar. A trigger queues each change and it retries every 5 minutes. Secret `GOOGLE_SERVICE_ACCOUNT`.
 - `money-refresh`: totals from PocketSmith every 6 hours. Keeps no single payments except regular bills. Secret `POCKETSMITH_KEY`.
+- `siri`: the "Hey Siri, home job" conversation. The iPhone shortcut sends each thing said; it saves, and answers with what Siri says next. It shares `reader/prompt.js`, so deploy both files together, and redeploy `siri` when that file changes.
+
+**Siri:** a loop, as Ben asked: Siri repeats back what it added, asks for anything else or anything to fix, and stops at "no" or "that's all". Each turn saves straight away, so walking off loses nothing. Corrections can only touch what that conversation added (`private.siri_chats`). Exact words are kept 30 days in `private.siri_said`. If Claude can't be reached, the words go on the jobs list as they are. Each person makes their own key in the app ("Set up Siri"); only a scrambled copy is stored, and a new key turns the old one off. The shortcut stops when the answer contains `done`. To try a sentence without saving, post `{"words","today","made":[],"shopping":[]}` to `siri` with the `x-copy-token` header, as for `reader` below.
 
 **Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so.
 
@@ -37,7 +40,9 @@ No build step: plain HTML and JavaScript, served as is.
 ## Testing
 ```
 python3 tests/app.py --shots /tmp     # the real page with a pretend database, phone and wall sizes (needs playwright)
-node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums
+python3 tests/app.py siri shops       # just the named ones
+node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums, Siri
+node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
 
@@ -67,7 +72,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-1. **"Hey Siri, home job"**: an iPhone shortcut that sends the words to a new function, saves straight away (keep the raw words first, so nothing is lost) and reads back what it added. Needs its own key per phone, stored in the database. Reuse `reader/prompt.js`. A "Home job" shortcut already exists and writes to Notes. Then "Hey Siri, what's on".
+1. **Finish "Hey Siri, home job"** (built, not live until Ben says yes; see "Siri" above). To go live: run `008_siri.sql`, deploy `siri`, try real sentences through its try mode, then `main`. Then Ben builds the shortcut from "Set up Siri" and tests it, locked and unlocked. Once it works, he can share it with Bridget, who makes her own key. Afterwards: "Hey Siri, what's on".
 2. **Budgets:** set in PocketSmith, shown here as "left this month". Budgets already exist there for a few categories; Ben and Bridget are agreeing new amounts. Turn off carry-over, and replace the three monthly targets on the Money page.
 3. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 4. **Wall iPad.** Later ideas: a page per child, sorting school notes from a photo, weekly dinners.

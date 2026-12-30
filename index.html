@@ -140,7 +140,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
-dialog::backdrop{background:#000a}dialog h2{font-size:26px;margin-bottom:12px}
+dialog::backdrop{background:#000a}.key{display:block;font:15px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px;margin:10px 0;user-select:all;-webkit-user-select:all}.steps{padding-left:24px;margin:0 0 16px}.steps li{margin:0 0 12px}dialog h2{font-size:26px;margin-bottom:12px}
 dialog form{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog label{display:grid;gap:4px;font-weight:600;font-size:15px}.w{grid-column:1/-1}
 dialog input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px;font-weight:400}
 label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}.ck input{width:24px;height:24px;accent-color:var(--today)}
@@ -159,7 +159,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button type="button" id="mic" aria-pressed="false" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="pill" id="go">Add</button></form><p id="read" aria-live="polite"></p></div>
 <p id="note" role="status" hidden></p>
 <main id="main"></main>
-<footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><span class="row"><button class="pill" id="newpass">Change password</button><button class="pill" id="out">Sign out</button></span></footer>
+<footer><button class="pill" id="suggest">Suggest a change</button><p id="copy"></p><span class="row"><button class="pill" id="siri">Set up Siri</button><button class="pill" id="newpass">Change password</button><button class="pill" id="out">Sign out</button></span></footer>
 </div></div>
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
@@ -178,6 +178,14 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="passd" aria-labelledby="w-h"><h2 id="w-h">Change password</h2><form id="wf" method="dialog"><p class="w sub" id="w-who"></p><label class="w">New password<input id="w-new" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" maxlength="72" required></label>
 <label class="w ck"><input id="w-see" type="checkbox">Show password</label><p class="w" id="w-bad" role="alert" style="margin:0;color:var(--warn)"></p>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="w-cancel">Cancel</button><button class="pill main" id="w-save">Save</button></div></form></dialog>
+<dialog id="sirid" aria-labelledby="y-h"><h2 id="y-h">Set up Siri</h2><p>Say “Hey Siri, home job”, then what to add. Siri saves it, reads it back and asks for anything else or anything to fix, until you say “that’s all”.</p>
+<h3 class="hd">1. Get your key</h3><p class="sub">It lets your iPhone add things as you, so don’t share it. Making a new one turns the old one off.</p><button class="pill main" id="y-make">Make my key</button>
+<div id="y-got" hidden><p class="key" id="y-key"></p><button class="pill" data-copy="y-key">Copy key</button><p class="sub" style="margin-top:8px">Copy it now. It isn’t shown again.</p></div><p id="y-bad" role="alert" style="margin:8px 0 0;color:var(--warn)"></p>
+<h3 class="hd">2. Build the shortcut</h3><p class="sub">In the Shortcuts app, delete or rename any old Home job, then tap + and name the new one Home job. Then add these in order.</p>
+<ol class="steps"><li><b>Text</b>: What would you like to add?</li><li><b>Set Variable</b>: name it Say</li><li><b>Repeat</b>: 20 times. Steps 4 to 9 go inside it.</li><li><b>Ask for Input</b>: Text, and for the prompt pick the variable Say</li>
+<li><b>Get Contents of URL</b>: paste this address<span class="key" id="y-url"></span><button class="pill" data-copy="y-url">Copy address</button><br>Tap the arrow to show more. Method: POST. Request body: JSON. Add three Text fields:<br><b>key</b>: paste your key<br><b>words</b>: Ask for Input<br><b>turn</b>: Repeat Index</li>
+<li><b>Get Dictionary Value</b>: value for <b>say</b> in Contents of URL</li><li><b>Set Variable</b>: name it Say again</li><li><b>Get Dictionary Value</b>: value for <b>done</b> in Contents of URL</li><li><b>If</b> that Dictionary Value <b>has any value</b>. Inside the If, add <b>Show Result</b> with the variable Say, then <b>Stop This Shortcut</b>.</li></ol>
+<p>Run it once by tapping it, and choose Always Allow if it asks to connect.</p><div class="row" style="justify-content:flex-end"><button class="pill" id="y-close">Close</button></div></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
