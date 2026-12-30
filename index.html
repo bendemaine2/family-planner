@@ -9,7 +9,7 @@
 <title>Our week</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--less:light-dark(#007fa0,#1f9fb5);--more:light-dark(#b06a00,#c98525);--mute:light-dark(#93a39b,#7f9389);--warn:light-dark(#a23b12,#ffab85)}
+:root{color-scheme:light dark;--bg:light-dark(#e6ede9,#101a15);--card:light-dark(#fff,#1a2720);--ink:light-dark(#15241d,#eaf2ed);--soft:light-dark(#3f5a4d,#a9c0b4);--line:light-dark(#d5dfd9,#30423a);--event:light-dark(#dce7e1,#2a3d34);--today:light-dark(#2c5a47,#3f7d63);--ben:light-dark(#1f5fa8,#8fc1f7);--bridget:light-dark(#a23b12,#ffab85);--both:light-dark(#2c5a47,#8fd0b2);--on:light-dark(#fff,#101a15);--less:light-dark(#007fa0,#1f9fb5);--more:light-dark(#b06a00,#c98525);--mute:light-dark(#93a39b,#7f9389);--warn:light-dark(#a23b12,#ffab85);--gap:light-dark(#ffe08a,#6b5310);--gapink:light-dark(#3d2f00,#ffeab0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -134,7 +134,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .strip{display:grid;gap:10px;padding:12px 16px 14px;grid-column:1/-1}.strip h2{font-size:26px}.strip h2 button{display:flex;align-items:center;gap:10px;min-height:44px}.strip h2 svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .strip ul{list-style:none;margin:0;padding:0;display:grid;gap:12px 24px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.strip li button{display:grid;gap:6px;width:100%}.gn{font-weight:600;line-height:1.2}.strip small{color:var(--soft);font-size:15px}.strip .tr,.strip .tr i{height:10px}
 #p-when{margin:-6px 0 8px;font-weight:600;color:var(--soft)}#p-notes{margin:0 0 8px;color:var(--soft)}#p-add{margin-top:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Coming up"]{order:2}}
+@container app (max-width:999px){.year{display:none}.cards{margin-top:14px}.p-home .strip{order:0}.p-home [aria-label="Coming up"],.p-home [aria-label="Who has the kids"]{order:2}}
 @container app (max-width:599px){.hero{flex-direction:column;align-items:flex-start;gap:16px}}
 @container app (min-width:1000px){.strip{grid-template-columns:auto 1fr;align-items:center;gap:32px}}
 
@@ -152,10 +152,18 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .sizes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));margin-bottom:10px}.sizes button{background:var(--bg);border-radius:14px;padding:12px 14px;display:grid;gap:2px;align-content:start}.sizes b{font:700 26px/1.1 "Bricolage Grotesque",Figtree,sans-serif;overflow-wrap:anywhere}.fs span,.fs small{color:var(--soft);font-size:15px}.fs .old{color:var(--warn);font-weight:600}
 .fl{margin-bottom:10px}.fl button{width:100%;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:1px}.fl b{font-weight:500;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}.kidnew{margin:8px 0 0}
 
+/* who has the children */
+.cl{display:flex;flex-wrap:wrap;gap:4px 6px;min-height:44px;align-items:center;font-size:14px;line-height:1.25}.cl span,.cs span{background:var(--event);border-radius:8px;padding:4px 8px}.cs{display:flex!important;flex-wrap:wrap;gap:4px 6px;margin-top:4px}.cs span{color:var(--ink)}
+.cl .todo,.cs .todo,.cc.todo{background:var(--gap);color:var(--gapink)}small.hot{color:var(--warn);font-weight:600}
+.cws{display:grid;gap:26px 40px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}.cw h3{font-size:24px;margin-bottom:8px}.cw h3 small{font:500 16px Figtree,sans-serif;color:var(--soft);margin-left:10px}
+.cg{display:grid;grid-template-columns:72px repeat(var(--n),minmax(0,1fr));gap:5px}.cg>b{text-align:center;font-size:15px;color:var(--soft);overflow-wrap:anywhere}.cd2{display:grid;align-content:center;font-size:15px;line-height:1.15}.cd2 small{color:var(--soft);font-size:12px}.cd2.now>b{color:var(--ben)}
+.cc{min-height:46px;border-radius:9px;background:var(--event);padding:4px 5px;text-align:center;font-weight:600;font-size:15px;line-height:1.15;overflow-wrap:anywhere}.cc.off{background:none}.cws+details{margin-top:20px}
+@container app (max-width:599px){.cg{grid-template-columns:58px repeat(var(--n),minmax(0,1fr));gap:4px}.cc{font-size:14px;padding:4px 2px}}
+
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#000a}.key{display:block;font:15px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px;margin:10px 0;user-select:all;-webkit-user-select:all}.steps{padding-left:24px;margin:0 0 16px}.steps li{margin:0 0 12px}dialog h2{font-size:26px;margin-bottom:12px}
-dialog form{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog label{display:grid;gap:4px;font-weight:600;font-size:15px}.w{grid-column:1/-1}#kt{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+dialog form{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog label{display:grid;gap:4px;font-weight:600;font-size:15px}.w{grid-column:1/-1}#kt,#vt{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
 dialog input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px;font-weight:400}
 label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}.ck input{width:24px;height:24px;accent-color:var(--today)}
 #c-note{margin:0 0 6px;color:var(--soft)}#c-note:empty{display:none}#c-list{margin-bottom:12px}#c-list small.ck2{color:var(--warn);font-weight:600}#c-list .x{flex:none;width:44px;min-height:44px;text-align:center;font-size:24px;color:var(--soft)}#go:disabled{opacity:.7}.at{flex:none;width:auto;max-width:140px;min-height:44px;padding:0 10px;border-radius:22px;font-weight:600;font-size:15px}
@@ -207,6 +215,11 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="factd" aria-labelledby="f-h"><h2 id="f-h"></h2><form id="ff" method="dialog"><label>What<input id="f-k" required maxlength="40" autocomplete="off"></label><label>Goes under<select id="f-s"></select></label>
 <label class="w">Detail<textarea id="f-v" rows="2" maxlength="600" required></textarea></label>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="f-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="f-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
+<dialog id="cared" aria-labelledby="v-h"><h2 id="v-h"></h2><form id="vf" method="dialog"><div class="w"><p class="sub">Pick one, or two for a split day.</p><div class="row" id="v-who" role="group" aria-labelledby="v-h"></div></div>
+<label class="w">Someone else<input id="v-other" maxlength="30" autocomplete="off"></label><label class="w ck"><input id="v-book" type="checkbox">Still needs booking</label>
+<div class="w" id="v-also"><span id="vt">Same for</span><div class="row" id="v-kids" role="group" aria-labelledby="vt"></div></div>
+<label class="w">Which days<select id="v-much"></select></label><p class="w sub" style="margin:0">Later days are only filled in where nobody is chosen yet.</p>
+<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="v-cancel">Cancel</button><button class="pill main">Save</button></div></form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
@@ -241,5 +254,5 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="needd" aria-labelledby="n-h"><h2 id="n-h">What do you need?</h2><p class="sub" id="n-for" style="margin-bottom:0"></p><button class="more" id="n-all">Tick all</button><div id="n-list"></div><div class="row foot" style="margin-top:16px"><button class="pill" id="n-close">Cancel</button><button class="pill main" id="n-save"></button></div></dialog>
 <dialog id="nightd" aria-labelledby="m-h"><h2 id="m-h"></h2><form id="mf" method="dialog"><label class="w">Something simple<input id="m-text" maxlength="120" autocomplete="off" placeholder="Leftovers, takeaway, out for dinner"></label><button class="pill w">Save</button></form><div id="m-list"></div><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="m-none">Nothing planned</button><button class="pill main" id="m-close">Close</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="meals.js"></script><script src="money.js"></script><script src="kids.js"></script><script src="app.js"></script>
+<script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="meals.js"></script><script src="money.js"></script><script src="kids.js"></script><script src="care.js"></script><script src="app.js"></script>
 </body></html>

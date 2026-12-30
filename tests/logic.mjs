@@ -89,4 +89,11 @@ assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.eq
 assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
 { let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
   assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
-console.log('ok   words, shops, children, reader, calendar copy, money, siri, recipes');
+/* care.js: who has the children */
+{ const c = new Function(js_('words.js') + js_('care.js') + ';return{careFill,careGroups,careLeft,careWeeks,careText,careState}')(), days = ['2027-01-04', '2027-01-05', '2027-01-08', '2027-01-11', '2027-01-12'].map(id => ({ id, note: '', off: id.endsWith('08') }));
+  const r = (day, kid, who, book = false) => ({ id: day + ' ' + kid, day, kid, who, book }), care = [r('2027-01-04', 'a', ['Nan']), r('2027-01-04', 'b', ['Nan']), r('2027-01-05', 'a', ['Club'], true), r('2027-01-11', 'a', [])], kids = [{ id: 'a', name: 'Robin' }, { id: 'b', name: 'Juno' }], ids = l => l.map(x => x.id);
+  assert.deepEqual(c.careGroups(days[0], care, kids).map(g => [g.text, g.todo, g.kids.length]), [['Nan', false, 2]]); assert.deepEqual(c.careGroups(days[1], care, kids).map(g => g.text), ['Book Club', 'To sort']); assert.deepEqual(c.careGroups(days[2], care, kids), []);
+  assert.deepEqual([c.careLeft(days, care, 'a', '2027-01-04'), c.careLeft(days, care, 'b', '2027-01-04'), c.careLeft(days, care, 'b', '2027-01-11')], [3, 3, 2], 'public holidays are never to sort');
+  assert.deepEqual(c.careWeeks(days).map(w => [w[0], w[1].length]), [['2027-01-04', 3], ['2027-01-11', 2]]);
+  assert.deepEqual(ids(c.careFill(days, care, '2027-01-04', ['a'], '')), ['2027-01-04 a']); assert.deepEqual(ids(c.careFill(days, care, '2027-01-04', ['a', 'b'], 'all')), ['2027-01-04 a', '2027-01-04 b', '2027-01-05 b', '2027-01-11 a', '2027-01-11 b', '2027-01-12 a', '2027-01-12 b']); assert.deepEqual(ids(c.careFill(days, care, '2027-01-04', ['b'], 'day')), ['2027-01-04 b', '2027-01-11 b']); }
+console.log('ok   words, shops, children, care, reader, calendar copy, money, siri, recipes');

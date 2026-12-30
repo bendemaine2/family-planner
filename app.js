@@ -1,10 +1,10 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],kid='',plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],kid='',care=[],careDays=[],plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
 try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july;person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
 const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person,hide,july}))}catch{}};
-const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',looking:'Coming up',goals:'Goals',children:'Children'};
+const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',looking:'Coming up',goals:'Goals',children:'Children',care:'Who has the kids'};
 const mine=i=>person==='Everyone'||i.who===person||i.who==='Both'||(!who(i.who)&&i.kind==='job');
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
 const at=k=>items.filter(i=>on(i,k)&&mine(i)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
@@ -17,7 +17,7 @@ const tile=(name,title,right,body)=>`<section class="tile" aria-label="${title}"
 function card(i,k){const w=who(i.who),d=i.kind==='job'&&isDone(i,k),sub=[E(time(i)),w?`<b>${w}</b>`:i.kind==='job'?'Who?':''].filter(Boolean).join(' · ');
  return`<div class="it ${i.kind==='job'?'job':''} ${i.big?'big':''} ${w} ${d?'done':''}">${i.kind==='job'?`<button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button>`:''}<button data-a="open" data-i="${E(i.id)}" data-d="${k}">${sub?`<small>${sub}</small>`:''}<span class="t">${E(i.title)}</span></button></div>`}
 const full=k=>{const d=day(k);return D[d.getDay()]+' '+d.getDate()+' '+M[d.getMonth()]};
-function week(){let h='';for(let n=0;n<7;n++){const k=plus(start,n),d=day(k);h+=`<div class="day ${k===today?'now':''}"><button data-a="day" data-d="${k}" aria-label="${full(k)}"><span>${k===today?'Today':D[d.getDay()].slice(0,3)}</span><span class="num">${d.getDate()}</span></button><div class="things">${at(k).map(i=>card(i,k)).join('')}</div></div>`}
+function week(){let h='';for(let n=0;n<7;n++){const k=plus(start,n),d=day(k);h+=`<div class="day ${k===today?'now':''}"><button data-a="day" data-d="${k}" aria-label="${full(k)}"><span>${k===today?'Today':D[d.getDay()].slice(0,3)}</span><span class="num">${d.getDate()}</span></button><div class="things">${careLine(k)}${at(k).map(i=>card(i,k)).join('')}</div></div>`}
  return`<div class="week">${h}</div>`}
 function month(){const f=day(start.slice(0,8)+'01'),mo=f.getMonth();let k=plus(key(f),-((f.getDay()+6)%7)),h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('');
  for(let n=0;n<42;n++,k=plus(k,1)){const d=day(k);if((n===35||n===28)&&d.getMonth()!==mo)break;const a=at(k);h+=`<button data-a="day" data-d="${k}" class="${d.getMonth()===mo?'':'out'} ${k===today?'now':''}" aria-label="${full(k)}, ${a.length} ${a.length===1?'thing':'things'}"><b>${d.getDate()}</b>${a.slice(0,3).map(i=>`<em class="${i.kind==='job'?'job':''} ${i.big?'big':''} ${who(i.who)}">${E(i.title)}</em>`).join('')}${a.length>3?`<small>${a.length-3} more</small>`:''}</button>`}
@@ -63,7 +63,19 @@ function children(){const none=`<p class="empty">${ready?'Add each child to keep
  const c=child();if(!c)return tile('children','Children',ready?btn('kidedit','new','Add a child','pill main'):'',`<div class="body">${none}</div>`);
  const a=about(c),b=cake(c),set=(t,l,f,w)=>`<h3 class="hd">${t}</h3>${l.length?f(l):`<p class="empty">${w}</p>`}`,ul=f=>l=>`<ul class="soon one">${l.map(f).join('')}</ul>`,[n,w]=b?sleeps(b.date):[];
  return(kids.length>1?`<div class="seg pick" role="group" aria-label="Which child">${kids.map(x=>btn('kid','',E(x.name),'',`data-i="${E(x.id)}" aria-pressed="${x===c}"`)).join('')}</div>`:'')+tile('children',E(c.name),`<div class="row">${btn('kidedit','','Change details')}${btn('kidadd','','Add something','pill main')}</div>`,`<div class="body">${b?`<div class="bc hero kb"><span class="cd"><span class="num">${n==='Now'?'Today':n}</span>${w}</span><span class="bt"><span class="bn">${b.turns===1?'First birthday':'Turning '+b.turns}</span><span class="bd">${span({},b.date)} · ${age(c.born,today)} old now · born ${day(c.born).getDate()} ${M[day(c.born).getMonth()]} ${c.born.slice(0,4)}</span><span>${b.ev?btn('plan','','Birthday plans','pill',`data-i="${E(b.ev.id)}"`):btn('bday','','Plan the birthday')}</span></span></div>`:c.born?'':btn('kidedit','','Add date of birth')}
- <div class="two kidp"><div>${set('Coming up',a.events,ul(eventRow),'Nothing yet.')}${set('To do',a.jobs,l=>l.map(x=>line(...x)).join(''),'No jobs.')}${a.often.length?set('Every week',a.often,ul(routine)):''}</div><div>${facts(c)}</div></div></div>`)+`<p class="kidnew">${btn('kidedit','new','Add another child','more')}</p>`}
+ <div class="two kidp"><div>${set('Coming up',a.events,ul(eventRow),'Nothing yet.')}${set('To do',a.jobs,l=>l.map(x=>line(...x)).join(''),'No jobs.')}${careAhead().length?set('Who has '+E(c.name),careAhead().filter(d=>!d.off).slice(0,5),l=>`<ul class="soon one">${l.map(d=>{const r=careOf(care,d.id,c.id);return`<li><button data-a="carer" data-i="${E(c.id)}" data-d="${d.id}">${E(careText(r))}<small${careState(d,r)==='ok'?'':' class="hot"'}>${span({},d.id)}</small></button></li>`}).join('')}</ul>${btn('page','care','See the whole plan','more')}`,''):''}${a.often.length?set('Every week',a.often,ul(routine)):''}</div><div>${facts(c)}</div></div></div>`)+`<p class="kidnew">${btn('kidedit','new','Add another child','more')}</p>`}
+
+/* who has the children each weekday */
+const careSay=g=>`<span${g.todo?' class="todo"':''}><b>${E(names(g.kids))}</b> ${E(g.text)}</span>`;
+const careLine=k=>{const g=careGroups(careDays.find(d=>d.id===k),care,kids);return g.length?`<button class="cl" data-a="carego" data-d="${k}">${g.map(careSay).join('')}</button>`:''};
+const careAhead=()=>careDays.filter(d=>d.id>=today).sort((a,b)=>a.id<b.id?-1:1),careGaps=()=>careAhead().map(d=>[d,careGroups(d,care,kids).filter(g=>g.todo)]).filter(x=>x[1].length);
+const careCell=(d,c)=>{const r=careOf(care,d.id,c.id),s=careState(d,r);return s==='off'?'<span class="cc off"></span>':`<button class="cc ${s==='ok'?'':'todo'}" data-a="carer" data-i="${E(c.id)}" data-d="${d.id}" aria-label="${E(c.name)}, ${full(d.id)}: ${E(careText(r))}">${E(careText(r))}</button>`};
+function careWeek([m,ds]){const same_=ds.every(d=>d.note===ds[0].note)&&ds[0].note,a=day(m);return`<section class="cw"><h3>${a.getDate()} ${M[a.getMonth()]}${same_?`<small>${E(same_)}</small>`:''}</h3><div class="cg" style="--n:${kids.length}"><span></span>${kids.map(c=>`<b>${E(c.name)}</b>`).join('')}${ds.map(d=>`<span class="cd2 ${d.id===today?'now':''}"><b>${D[day(d.id).getDay()].slice(0,3)} ${day(d.id).getDate()}</b>${!same_&&d.note?`<small>${E(d.note)}</small>`:''}</span>${kids.map(c=>careCell(d,c)).join('')}`).join('')}</div></section>`}
+function carePage(){const ahead=careAhead();
+ if(page==='home'){if(!ahead.length||!kids.length)return'';const next=ahead.find(d=>!d.off),gaps=careGaps(),row=([d,g])=>`<li><button data-a="carego" data-d="${d.id}">${nice(d.id,today)[0].toUpperCase()+nice(d.id,today).slice(1)}<small class="cs">${g.map(careSay).join('')}</small></button></li>`;
+  return tile('care','Who has the kids',gaps.length?`<small>${gaps.length} ${gaps.length===1?'day':'days'} to sort</small>`:'',`<div class="body lists">${next?`<ul class="soon one">${row([next,careGroups(next,care,kids)])}</ul>`:''}${gaps.length?`<h3 class="hot">Still to sort</h3><ul class="soon">${gaps.filter(x=>x[0]!==next).slice(0,4).map(row).join('')}</ul>`:''}${btn('page','care','See the whole plan','more')}</div>`)}
+ const all=careWeeks(careDays),now=monday(today),old=all.filter(w=>w[0]<now),soon_=all.filter(w=>w[0]>=now);
+ return tile('care','Who has the kids','',`<div class="body">${kids.length&&careDays.length?`<p class="sub">Tap a box to choose who. ${kids.map(c=>[c.name,careLeft(careDays,care,c.id,today)]).map(([n,x])=>`${E(n)}: <b>${x?x+' to sort':'all sorted'}</b>`).join(' · ')}</p><div class="cws">${soon_.map(careWeek).join('')||'<p class="empty">Nothing planned from here on.</p>'}</div>${old.length?`<details><summary>Earlier weeks (${old.length})</summary><div class="cws">${old.map(careWeek).join('')}</div></details>`:''}`:`<p class="empty">${ready?'No plan yet.':'Opening…'}</p>`}</div>`)}
 
 /* goals: money saved, times done, or a set of jobs finished */
 const prog=g=>{const[h,w]=g.kind==='jobs'?tally(g.id):[g.have,g.want];return{h,w,pct:w?Math.min(100,h/w*100):0,text:g.kind==='$'?`${$$(h)} of ${$$(w)}`:g.kind==='jobs'?`${h} of ${w} jobs`:`${h} of ${w}`}};
@@ -115,12 +127,12 @@ const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p 
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
  document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
- $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=['shopping','meals','money','children'].includes(page);
+ $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=['shopping','meals','money','children','care'].includes(page);
  $('note').textContent=problem;$('note').hidden=!problem;
- $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}${looking()}${children()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
+ $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}${carePage()}${looking()}${children()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='care'?carePage():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
  document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
  $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
- if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
+ if(shown)$('d-list').innerHTML=careLine(shown)+at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
  if(plan)drawPlan();
  if(fa)for(const b of document.querySelectorAll('[data-a]'))if([b.dataset.a,b.dataset.i||'',b.dataset.d||''].join()===fa){b.focus({preventScroll:true});break}}
 function toast(msg,undo){clearTimeout(timer);$('toast').hidden=false;$('toast').firstChild.textContent=msg;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo?.()};timer=setTimeout(()=>$('toast').hidden=true,7000)}
@@ -145,10 +157,10 @@ function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const o
  const names=out.map(o=>`${o.name} (${place(o)})`).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml;
- try{[a,b,c,m,o,t,ch,rc,ml]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today))])}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml,cr,cd;
+ try{[a,b,c,m,o,t,ch,rc,ml,cr,cd]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today)),every(()=>sb.from('care').select('id,day,kid,who,book').gte('day',plus(today,-60))),every(()=>sb.from('care_days').select('id,note,off').gte('id',plus(today,-60)))])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.sort(byAge);copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;care=cr;careDays=cd;kids=ch.sort(byAge);copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const byAge=(a,b)=>(a.born||'9')<(b.born||'9')?-1:(a.born||'9')>(b.born||'9')?1:a.name.localeCompare(b.name);
 const get=id=>items.find(i=>i.id===id);
@@ -176,6 +188,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='newbig')return openEd({title:'',kind:'event',big:true,date:''});
  if(a==='plan'){plan=id;drawPlan();if(!$('pland').open)pop('pland');return}
  if(a==='tag')return b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+ if(a==='carego'){$('dayd').close();go('care');$('main').querySelector(`[data-a=carer][data-d="${d}"]`)?.scrollIntoView({block:'center'});return}
+ if(a==='carer')return openCare(d,id);
+ if(a==='carewho'){carers=carers.includes(d)?carers.filter(x=>x!==d):[...carers,d].slice(-2);return drawCarers()}
+ if(a==='carekid')return b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
  if(a==='kid')return go('children/'+id);
  if(a==='kidedit')return openKid(d?null:child());
  if(a==='kidadd')return openEd({title:'',kind:'job',date:'',kids:[child().id]});
@@ -235,6 +251,15 @@ function openFact(n,f=child().facts[n]){editing=child();nth=n;$('f-h').textConte
 const refact=f=>{const c=kids.find(x=>x.id===editing.id)||editing,was=editing.facts[nth],at=was?c.facts.findIndex(x=>x.s===was.s&&x.k===was.k):-1,l=[...c.facts];if(at<0){if(f)l.push(f)}else l.splice(at,1,...(f?[f]:[]));return[{...c,facts:l},()=>saveKid(c)]};
 $('f-cancel').onclick=()=>$('factd').close();$('f-del').onclick=()=>{const[c,back]=refact(null);$('factd').close();saveKid(c,'Deleted “'+editing.facts[nth].k+'”',back)};
 $('ff').onsubmit=async e=>{e.preventDefault();const f={s:$('f-s').value,k:$('f-k').value.trim(),v:$('f-v').value.trim(),at:today};if(!f.k||!f.v)return;const[c,back]=refact(f);if(await saveKid(c,'Saved',back))$('factd').close()};
+/* choosing who has them. carers holds up to two, for a day split between people */
+let carers=[],careAt=[];
+async function saveCare(rows){for(const r of rows)care=put(care,r);draw();busy++;const{error}=await sb.from('care').upsert(rows);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}return true}
+function drawCarers(){const used=care.flatMap(c=>c.who),n=x=>used.filter(y=>y===x).length,all=[...new Set([...used,...CARERS,...carers])].sort((a,b)=>n(b)-n(a));$('v-who').innerHTML=all.map(x=>btn('carewho',x,E(x),'pill',`type="button" aria-pressed="${carers.includes(x)}"`)).join('')}
+function openCare(k,id){const c=kids.find(x=>x.id===id),r=careOf(care,k,id);if(!c)return;careAt=[k,id];carers=[...(r?.who||[])];$('v-h').textContent=c.name+', '+full(k);$('v-other').value='';$('v-book').checked=!!r?.book;$('v-much').innerHTML=[['','Just this day'],['week','The rest of this week'],['day',`Every ${D[day(k).getDay()]} from here`],['all','Every weekday from here']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+ $('v-also').hidden=kids.length<2;$('v-kids').innerHTML=kids.filter(x=>x!==c).map(x=>btn('carekid','',E(x.name),'pill',`type="button" data-i="${E(x.id)}" aria-pressed="false"`)).join('');drawCarers();pop('cared')}
+$('v-cancel').onclick=()=>$('cared').close();
+$('vf').onsubmit=async e=>{e.preventDefault();const[k,id]=careAt,x=$('v-other').value.trim(),w=[...new Set([...carers,x].filter(Boolean))].slice(-2),ids=[id,...[...$('v-kids').children].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.i)],rows=careFill(careDays,care,k,ids,$('v-much').value).map(r=>({...r,who:w,book:!!w.length&&$('v-book').checked})),was=rows.map(({id,day,kid})=>{const o=care.find(c=>c.id===id);return o||{id,day,kid,who:[],book:false}});
+ if(await saveCare(rows)){$('cared').close();toast(rows.length>1?`Saved ${rows.length} boxes`:'Saved',()=>saveCare(was))}};
 $('d-close').onclick=()=>$('dayd').close();$('dayd').onclose=()=>{shown=null};$('d-add').onclick=()=>openEd({title:'',kind:'job',date:shown});
 $('e-kind').onchange=$('e-big').onchange=kindOf;$('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();remove(editing)};
@@ -350,8 +375,8 @@ setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;
 let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;route(location.hash.slice(1));show(true);hint();draw();load();
- channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();kids=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+ channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals','care','care_days'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();kids=[];care=[];careDays=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});

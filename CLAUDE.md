@@ -22,10 +22,11 @@ No build step: plain HTML and JavaScript, served as is.
 | `meals.js` | recipe lines, adding amounts up, and what a few recipes need between them |
 | `money.js` | the money page, drawn from one summary |
 | `kids.js` | the children's pages: ages, birthdays, and which child a thing is about |
+| `care.js` | who has the children on each weekday, and what's still to sort |
 | `supabase.js` | Supabase library, unmodified. `config.js` holds the public address and key, safe to publish |
 | `vercel.json` | strict security rules: a new outside address must be allowed here or the browser blocks it |
 
-**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`big`, `until`, `part_of` link jobs to a big event or goal). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`, `kids`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
+**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`big`, `until`, `part_of` link jobs to a big event or goal). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`, `kids`, `care_days`, `care`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
 
 **Edge functions**, each with `verify_jwt` off because it checks the caller itself:
 - `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
@@ -40,6 +41,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Children:** one row each in `kids` (name, other names, birthday, and `facts`: sizes, school, health, good to know). An event or job shows on a child's page if its title has one of their names. `items.kids` is only filled when a person ticks "About" themselves or adds from that child's page, and then it wins over the title (an empty list means nobody). Jobs belonging to a child's event show too. Sizes ask "Still right?" after 120 days; saving counts as checking. Tests use invented children: keep real names out of here.
 
+**Who has the kids:** the plan for school holidays, from a spreadsheet Ben made. `care_days` has a row for each weekday a plan covers (a note like "Holidays"; `off` for a public holiday). `care` has one row per child per day: up to two people or places, and `book` if it still needs booking. A covered weekday with nobody chosen, or not booked, is "to sort" (yellow). It shows on its own page, on each day of the calendar's week view, on Home and on each child's page. Tap a box to change it, for other children and later days too; later days only fill in where nobody is chosen. The people on offer are the general ones in `care.js` plus any name already used, so real names stay in the database. It isn't copied to Google Calendar, and Siri and the add bar don't know about it. New weeks can't be added in the app yet: insert rows into `care_days`.
+
 **Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so. The check screen also warns when an event or job is already there (`twin()` in `words.js`: same words, same day or repeat; a different time or person counts as different). It only warns; nothing is blocked or merged. Siri doesn't check this yet.
 
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
@@ -51,7 +54,7 @@ python3 tests/app.py siri shops       # just the named ones
 node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums, Siri
 node tests/meals-database.mjs         # the same for recipes and dinners
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
-node tests/kids-database.mjs           # the same for the children: only the family gets in
+node tests/kids-database.mjs           # the same for the children and who has them: only the family gets in
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
 
@@ -82,6 +85,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+0. **Who has the kids** was built 2026-12-30 and is waiting for Ben's yes. To go live: `011_care.sql`, then the plan's rows (kept outside this repository, in the project's files), then `main`. Next: adding the next holidays from the app.
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Meals** went live 2026-12-30. Reading was tried on one made-up screenshot, `tests/recipe-screenshot.txt` (send it to `recipe` as `{"images":["..."]}` with the `x-copy-token` header; the database can fetch it from GitHub with `net.http_get`). Next: try real screenshots on both iPhones. Ideas: recipes from a link, dinners on the calendar.
