@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'children', 'coming', 'birthdays')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -56,7 +56,7 @@ def home(b):
         g = ready(open_page(b, w, h, phone)); assert fits(g), name
         assert g.locator('.p-home .day:visible').count() == 7
         if SHOTS: g.screenshot(path=f'{SHOTS}/{name}.png', full_page=True)
-        for p in ['coming', 'looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children']:
+        for p in ['coming', 'looking', 'goals', 'jobs', 'shopping', 'meals', 'calendar', 'money', 'children', 'birthdays']:
             g.locator(f'[data-a=page][data-d={p}]').first.click(); g.wait_for_timeout(60); assert fits(g), (name, p)
             if SHOTS: g.screenshot(path=f'{SHOTS}/{name}-{p}.png', full_page=True)
             g.click('#home')
@@ -203,9 +203,33 @@ def coming(b):
     g.evaluate(answers([item('event', 'Juno’s first swim', date='2027-03-01')])); add(g, 'first swim'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-important'); g.tap('#ed .main'); assert 'In Coming up' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(150); assert row('Juno’s first swim')['important']
     assert not g.problems, g.problems
 
+def birthdays(b):
+    g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
+    assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
+    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards .bc').count() == 5 and fits(g) and not g.locator('#people').is_visible()
+    order = [r['next'] for r in g.evaluate("(async()=>{const s=supabase.createClient();return people((await s.from('kids').select().range()).data,(await s.from('birthdays').select().range()).data,'2026-12-29')})()")]; assert order == sorted(order)
+    assert 'Turning 7' in card('Robin').inner_text() and 'A book about whales' in card('Robin').inner_text() and 'Turning' not in card('Sam').inner_text() and 'Turning' in card('Nana').inner_text()
+    # a child's date and ideas live on the child, so they're never typed twice
+    card('Robin').tap(); assert not g.locator('#b-name').is_visible() and not g.locator('#b-del').is_visible() and cursor(g) == ''; was = kid('c1')
+    g.fill('#b-ideas', 'Roller skates\nA <b>kite</b>'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'A <b>kite</b>' in card('Robin').inner_text()
+    now = kid('c1'); assert now['born'] == was['born'] and [f['k'] for f in now['facts']] == [f['k'] for f in was['facts']] and now['facts'][-1]['v'] == 'Roller skates\nA <b>kite</b>'
+    g.tap('#toast button'); g.wait_for_timeout(100); assert kid('c1')['facts'] == was['facts']
+    # someone new without the year, checked for silly dates, then changed, deleted and brought back
+    g.tap('.top [data-a=birth]'); g.fill('#b-name', 'Uncle Example'); g.fill('#b-day', '9'); g.select_option('#b-month', '3'); g.fill('#b-ideas', 'Coffee beans\nGardening gloves')
+    if SHOTS: g.screenshot(path=f'{SHOTS}/birthday-form.png')
+    g.fill('#b-ideas', ''); g.fill('#b-day', '31'); g.select_option('#b-month', '2'); g.tap('#bf .main'); assert 'go together' in g.inner_text('#b-bad') and one('Uncle Example') is None
+    g.fill('#b-day', '29'); g.tap('#bf .main'); g.wait_for_timeout(100); r = one('Uncle Example'); assert (r['born'], r['year_known']) == ('2000-02-29', False) and 'Mon 1 Mar' in card('Uncle Example').inner_text()
+    card('Uncle Example').tap(); assert g.input_value('#b-year') == ''; g.fill('#b-year', '2028'); g.tap('#bf .main'); assert 'hasn’t happened' in g.inner_text('#b-bad'); g.fill('#b-year', '1980'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'Turning 47' in card('Uncle Example').inner_text()
+    card('Uncle Example').tap(); g.tap('#b-del'); g.wait_for_timeout(100); assert one('Uncle Example') is None; g.tap('#toast button'); g.wait_for_timeout(100); assert one('Uncle Example')['year_known']
+    # just ideas, no date
+    g.tap('.top [data-a=birth]'); g.fill('#b-name', 'New neighbour'); g.fill('#b-ideas', 'Plant'); g.tap('#bf .main'); g.wait_for_timeout(100); assert one('New neighbour')['born'] is None and 'No birthday yet' in card('New neighbour').inner_text() and fits(g)
+    # the database refuses your own entry, and the app says why
+    g.evaluate("self.__refuse='42501'"); g.tap('.top [data-a=birth]'); g.fill('#b-name', 'Ben'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'surprise' in g.inner_text('#toast') and one('Ben') is None
+    assert not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, children, coming, birthdays]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

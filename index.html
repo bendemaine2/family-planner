@@ -90,7 +90,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
 
-@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children],.p-home [aria-label=Birthdays]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
  .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
@@ -152,6 +152,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .sizes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));margin-bottom:10px}.sizes button{background:var(--bg);border-radius:14px;padding:12px 14px;display:grid;gap:2px;align-content:start}.sizes b{font:700 26px/1.1 "Bricolage Grotesque",Figtree,sans-serif;overflow-wrap:anywhere}.fs span,.fs small{color:var(--soft);font-size:15px}.fs .old{color:var(--warn);font-weight:600}
 .fl{margin-bottom:10px}.fl button{width:100%;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:1px}.fl b{font-weight:500;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}.kidnew{margin:8px 0 0}
 
+/* birthdays */
+.gifts{margin:2px 0 0;padding-left:20px;font-weight:400}.gifts li{overflow-wrap:anywhere}.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:12px}#b-bad{margin:0;color:var(--warn)}#b-bad:empty{display:none}#birthd label small{font-weight:400;color:var(--soft)}
+
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#000a}.key{display:block;font:15px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px;margin:10px 0;user-select:all;-webkit-user-select:all}.steps{padding-left:24px;margin:0 0 16px}.steps li{margin:0 0 12px}dialog h2{font-size:26px;margin-bottom:12px}
@@ -208,6 +211,10 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="factd" aria-labelledby="f-h"><h2 id="f-h"></h2><form id="ff" method="dialog"><label>What<input id="f-k" required maxlength="40" autocomplete="off"></label><label>Goes under<select id="f-s"></select></label>
 <label class="w">Detail<textarea id="f-v" rows="2" maxlength="600" required></textarea></label>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="f-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="f-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
+<dialog id="birthd" aria-labelledby="b-h"><h2 id="b-h"></h2><form id="bf" method="dialog"><label class="w" id="b-who">Name<input id="b-name" maxlength="60" autocomplete="off"></label>
+<div class="w dob"><label>Day<input id="b-day" type="number" min="1" max="31" inputmode="numeric"></label><label>Month<select id="b-month"></select></label><label>Year<input id="b-year" type="number" min="1900" inputmode="numeric" placeholder="If known"></label></div>
+<label class="w">Present ideas<small>One on each line</small><textarea id="b-ideas" rows="4" maxlength="600"></textarea></label><p class="w sub" id="b-hid" style="margin:0">If this is Ben or Bridget, they won’t see it when they’re signed in as themselves.</p><p class="w" id="b-bad" role="alert"></p>
+<div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="b-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="b-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
