@@ -17,7 +17,7 @@ function read(text,today){let s=' '+text.trim().replace(/[.!]+$/,'')+' ',o={titl
  if(cut(/^\s*(ben|bridget|bridge|both of us|we both)\s+(?:needs? to|has to|to|should)\s+/i)){o.who=/^ben$/i.test(m[1])?'Ben':/^bri/i.test(m[1])?'Bridget':'Both';asked=true}
  else if(cut(/\s(?:@|- )(ben|bridget)\s*$/i))o.who=/ben/i.test(m[1])?'Ben':'Bridget';
  if(cut(/\s(?:it'?s )?(urgent(?:ly)?|asap|as soon as possible|high priority)(?=[\s,])/i))o.first=true;
- const wd='(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?',mo='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*',find=x=>D.findIndex(d=>d.slice(0,3).toLowerCase()===x.slice(0,3).toLowerCase()),t0=day(today).getDay(),ahead=n=>plus(today,(n-t0+7)%7||7);
+ const wd='(sun(?! (?:lotion|cream|screen|block|hat))|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?',mo='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*',find=x=>D.findIndex(d=>d.slice(0,3).toLowerCase()===x.slice(0,3).toLowerCase()),t0=day(today).getDay(),ahead=n=>plus(today,(n-t0+7)%7||7);
  const dm=(d,mn,y)=>{let yy=Number(y)||day(today).getFullYear();if(yy<100)yy+=2000;let x=new Date(yy,mn,d);if(x.getMonth()!==mn)return'';let k=key(x);if(!y&&k<today)k=key(new Date(yy+1,mn,d));return k};
  s=s.replace(/(\s(?:at |from |to |until |till )?)([01]\d|2[0-3])([0-5]\d)(?: ?(?:hrs|hours|h))?(?=[\s,])/g,(x,a,h,n)=>/at |from |to |until |till /.test(a)||/hrs|hours|h$/.test(x)?a+(h%12||12)+':'+n+(h<12?'am':'pm'):x);
  let from='';if(cut(new RegExp(',?\\s(?:start(?:s|ing)?(?: again| back)?|beginning|resum(?:es|ing))(?: again)? (?:from |on )?(?:the )?(?:'+wd+',? )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? '+mo+'(?:,? (20\\d\\d))?(?=[\\s,])','i')))from=dm(+m[2],M.findIndex(x=>x.slice(0,3).toLowerCase()===m[3].toLowerCase()),m[4]);

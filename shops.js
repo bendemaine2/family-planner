@@ -1,8 +1,12 @@
 /* Which shop a thing comes from, and spotting shopping in a sentence. Plain functions, no page access. */
-const SHOPS=["Aldi","Woolworths","Panetta's","Harris Farm","Health food store"],AISLED=["Aldi","Woolworths"];
+const SHOPS=["Aldi","Woolworths","Panetta's","Harris Farm","Health food store","Chemist Warehouse"],AISLED=["Aldi","Woolworths"];
 const SECTIONS=['Fruit and veg','Bakery','Meat and fish','Dairy','Tins and jars','Sauces and oils','Spreads','Breakfast','Pantry','Tea and coffee','Chilled and frozen','Drinks','Baby','Household','Bathroom'];
 /* First match wins, so the particular ones come before the general ones */
 const RULES=[
+['(?:kitchen|surface|cleaning|disinfectant|antibacterial|floor|glass|toilet) wipes','Woolworths','Household'],
+["(?:(?:baby|wet|water) )?wipes|(?:napp(?:y|ies)(?: rash)?|barrier) (?:cream|balm|ointment)|sudocrem|bepanthen",'Chemist Warehouse','Baby'],
+["(?:(?:kids|children|baby|infant)(?:'?s)?'? )?(?:panadol|nurofen|ibuprofen|paracetamol)|(?:(?:kids|children)(?:'?s)?'? )?(?:multi)?vitamins?(?: [a-e]\\d*)?|fish oil|probiotics?",'Chemist Warehouse',''],
+['sun ?(?:lotion|cream|screen|block)|after ?sun|skin ?care|moisturi[sz]ers?|(?:face|facial|hand|body|eye|skin|night|day) (?:cream|lotion|moisturi[sz]er)|(?:face|facial) (?:wash|cleanser|scrub|serum)|cleansers?|lip balm','Chemist Warehouse','Bathroom'],
 ['tomato paste|tinned [a-z ]+|canned [a-z ]+|tins? of [a-z ]+|cans? of [a-z ]+|passata|baked beans|chickpeas|lentils|coconut (?:milk|cream)|(?:chicken|beef|vegetable|veggie) stock|stock cubes','Woolworths','Tins and jars'],
 ['fish sauce|soy sauce|(?:tomato )?ketchup|tomato sauce|mayo(?:nnaise)?|mustard|vinegar|olive oil|oil','Woolworths','Sauces and oils'],
 ['almond butter|peanut butter','Aldi','Spreads'],['vegemite|honey|jam','Woolworths','Spreads'],
@@ -14,7 +18,7 @@ const RULES=[
 ['lamb(?: necks?| chops| shoulder)?|pork(?: cutlets?| chops| belly)?','Woolworths','Meat and fish'],
 ['mince|chicken(?: thighs?| breasts?| drumsticks?)?|beef|steaks?|sausages?|bacon|ham','Aldi','Meat and fish'],
 ['halloumi|feta|yog(?:h)?urts?(?: pouches)?|parmesan|mozzarella|cheddar|cheese|butter|milk|cream','Aldi','Dairy'],
-['weet-?bix|wheat biscuits|cereal|oats|muesli|granola','Aldi','Breakfast'],['napp(?:y|ies)|formula|(?:baby )?wipes','Aldi','Baby'],
+['weet-?bix|wheat biscuits|cereal|oats|muesli|granola','Aldi','Breakfast'],['napp(?:y|ies)|formula','Aldi','Baby'],
 ['wine|beers?','Aldi','Drinks'],['juice|sparkling water|soda water','Woolworths','Drinks'],
 ['sweet potato(?:es)?',"Panetta's",'Fruit and veg'],['carrots?|potato(?:es)?|onions?','Aldi','Fruit and veg'],
 ['bread(?: rolls)?|sourdough|bagels?|eggs?',"Panetta's",'Bakery'],
@@ -25,10 +29,10 @@ const RULES=[
 const WHOLE=RULES.filter(r=>!r[0].startsWith('ice cream')).map(r=>new RegExp('^(?:'+r[0].replace(/(?:tinned|canned|tins\? of|cans\? of|frozen) \[a-z \]\+\|?/g,'')+')$','i')).concat(/^ice cream$|^pizzas?$/i);
 RULES.forEach((r,i)=>RULES[i]=(([w,shop,section])=>({any:new RegExp('\\b(?:'+w+')\\b','i'),end:new RegExp('(?:^|\\s)(?:'+w+')$','i'),shop,section}))(r));
 const guess=(name,end)=>{const r=RULES.find(r=>r[end?'end':'any'].test(name));return r?{shop:r.shop,section:r.section}:null};
-/* Every thing gets a shop. A shop somebody picked for something similar beats the rules above; Woolworths is where the rest goes. */
-const HOME_SHOP='Woolworths';
+/* Every thing gets a shop. A shop somebody picked for something similar beats the rules above; Woolworths is where the rest goes. Chemist things are only like other chemist things: moving nappy cream says nothing about thickened cream. */
+const HOME_SHOP='Woolworths',CHEMIST='Chemist Warehouse';
 function shopFor(name,past=[]){const exact=past.find(s=>s.shop&&same(s.name)===same(name));if(exact)return{shop:exact.shop,section:exact.section};
- const g=guess(name),last=n=>same(n).replace('ice cream','icecream').split(' ').at(-1),alike=past.find(s=>s.chosen&&s.shop&&last(s.name)===last(name));
+ const g=guess(name),last=n=>same(n).replace('ice cream','icecream').split(' ').at(-1),chem=x=>x?.shop===CHEMIST,alike=past.find(s=>s.chosen&&s.shop&&last(s.name)===last(name)&&chem(guess(s.name))===chem(g));
  return alike?{shop:alike.shop,section:alike.section||g?.section||''}:{shop:g?.shop||HOME_SHOP,section:g?.section||''}}
 const same=n=>n.toLowerCase().replace(/[’']/g,'').replace(/ies$/,'y').replace(/(o|ch|sh)es$/,'$1').replace(/([^s])s$/,'$1');
 /* The usuals work themselves out from the days a thing was bought: three or more times, spread over at least two weeks. It drops off again once it has gone three times as long as normal without being bought (and at least four weeks). What a person ticked or unticked always wins. */

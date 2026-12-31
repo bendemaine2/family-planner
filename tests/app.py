@@ -104,6 +104,12 @@ def shops(b):
     assert [s.input_value() for s in g.locator('#c-list select').all()] == ['Woolworths', 'Harris Farm', "Panetta's"]
     g.select_option('#c-list select >> nth=0', 'Aldi'); g.tap('#c-save'); g.wait_for_timeout(150)
     assert shop('Candles') == ('Aldi', True) and shop('Milk') == ('Harris Farm', True) and shop('Bread')[0] == "Panetta's"
+    # chemist things go under Chemist Warehouse by themselves, and it's one of the shops to pick from
+    g = ready(open_page(b)); g.evaluate("self.__fn=()=>{throw 1};0"); add(g, 'wet wipes, nappy cream, sun lotion and vitamins'); g.wait_for_timeout(150)
+    assert all(shop(n) == ('Chemist Warehouse', False) for n in ['Wet wipes', 'Nappy cream', 'Sun lotion', 'Vitamins']); g.click('[data-a=page][data-d=shopping]')
+    assert 'Chemist Warehouse' in g.inner_text('.lists') and fits(g) and not g.problems, g.problems
+    if SHOTS: g.locator('.lists h3 >> text=Chemist Warehouse').scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/chemist.png')
+    g.tap('[data-a=thing] >> text=Milk'); g.wait_for_selector('#shd[open]'); g.select_option('#s-shop', 'Chemist Warehouse')
 
 def microphone(b):
     g = ready(open_page(b)); g.evaluate("__ear='dead'"); g.tap('#mic'); g.wait_for_timeout(3800); assert 'keyboard' in g.inner_text('#read')

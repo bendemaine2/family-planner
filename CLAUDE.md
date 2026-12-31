@@ -56,6 +56,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
 
+**Chemist Warehouse:** wipes, nappy cream, children's medicine, sun lotion, skin care and vitamins go there by themselves; nappies and formula stay at Aldi, shampoo and soap at Woolworths. The list of shops is in three places that must match: `shops.js`, `reader/prompt.js` and `recipe/prompt.js`. The split Claude follows is words in `private.reader_about.shops`, so a new shop needs a line there too. Moving one cream by hand never moves the cooking kind (`shopFor()`), and "sun lotion" isn't read as Sunday.
+
 ## Testing
 ```
 python3 tests/app.py --shots /tmp     # the real page with a pretend database, phone and wall sizes (needs playwright)
@@ -96,6 +98,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+- **Chemist Warehouse** as a shop: built, waiting for Ben's yes. To go live: add its line to `private.reader_about.shops`, deploy `reader`, `siri` and `recipe`, then `main`. Nothing to change in the database's shape.
 - **Turning an event into a job** with a tick box went live 2027-01-01.
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
