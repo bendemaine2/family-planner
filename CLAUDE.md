@@ -98,7 +98,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-- **Chemist Warehouse** as a shop: built, waiting for Ben's yes. To go live: add its line to `private.reader_about.shops`, deploy `reader`, `siri` and `recipe`, then `main`. Nothing to change in the database's shape.
+- **Chemist Warehouse** as a shop went live 2027-01-01.
 - **Turning an event into a job** with a tick box went live 2027-01-01.
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
