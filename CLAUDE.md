@@ -1,6 +1,6 @@
 # Our week: notes for whoever builds this next
 
-A household app for Ben and Bridget: calendar, jobs, meals, shopping, coming up, the children, goals and money, on two iPhones, a Mac and (later) a wall iPad. The point is that nobody carries it all in their head, so it has to stay quick and simple. Live at https://family-planner-pi-tawny.vercel.app
+A household app for Ben and Bridget: calendar, jobs, meals, shopping, coming up, the children, birthdays, goals and money, on two iPhones, a Mac and (later) a wall iPad. The point is that nobody carries it all in their head, so it has to stay quick and simple. Live at https://family-planner-pi-tawny.vercel.app
 
 ## Working with Ben
 - Show him each change first (a picture from the tests is good). Put it on `main` only after he says yes: **`main` is the live app**, Vercel publishes it within a minute.
@@ -21,11 +21,11 @@ No build step: plain HTML and JavaScript, served as is.
 | `shops.js` | shops, sections, and which shop a thing goes to |
 | `meals.js` | recipe lines, adding amounts up, and what a few recipes need between them |
 | `money.js` | the money page, drawn from one summary |
-| `kids.js` | the children's pages: ages, birthdays, and which child a thing is about |
+| `kids.js` | the children's pages: ages, birthdays, and which child a thing is about; also puts the birthdays list together |
 | `supabase.js` | Supabase library, unmodified. `config.js` holds the public address and key, safe to publish |
 | `vercel.json` | strict security rules: a new outside address must be allowed here or the browser blocks it |
 
-**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`important` puts an event in Coming up, `big` in Looking forward, `part_of` links a job to one of those or to a goal, `until` is the last day). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`, `kids`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
+**Database** (Supabase, free plan, Sydney). `items` holds events and jobs together (`important` puts an event in Coming up, `big` in Looking forward, `part_of` links a job to one of those or to a goal, `until` is the last day). Also `shopping`, `recipes` (ingredients are a list inside each one), `meals` (one dinner a day, the day is the id), `goals`, `money_targets`, `ideas`, `kids`, `birthdays`. Row rules let in only the two people in `private.family`; sign-ups are off. `supabase/migrations` is the record of every change: add a new numbered file each time.
 
 **Edge functions**, each with `verify_jwt` off because it checks the caller itself:
 - `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
@@ -41,6 +41,8 @@ No build step: plain HTML and JavaScript, served as is.
 **Siri:** a loop, as Ben asked: Siri repeats back what it added, asks for anything else or anything to fix, and stops at "no" or "that's all". Each turn saves straight away, so walking off loses nothing. Corrections can only touch what that conversation added (`private.siri_chats`). Exact words are kept 30 days in `private.siri_said`. If Claude can't be reached, the words go on the jobs list as they are. Each person makes their own key in the app ("Set up Siri"); only a scrambled copy is stored, and a new key turns the old one off. The shortcut stops when the answer contains `done`. To try a sentence without saving, post `{"words","today","made":[],"shopping":[]}` to `siri` with the `x-copy-token` header, as for `reader` below.
 
 **Children:** one row each in `kids` (name, other names, birthday, and `facts`: sizes, school, health, good to know). An event or job shows on a child's page if its title has one of their names. `items.kids` is only filled when a person ticks "About" themselves or adds from that child's page, and then it wins over the title (an empty list means nobody). Jobs belonging to a child's event show too. Sizes ask "Still right?" after 120 days; saving counts as checking. Tests use invented children: keep real names out of here.
+
+**Birthdays:** one list, soonest first, with present ideas for each person. The children come from `kids` by themselves (their ideas are the "Present ideas" detail on their page), so nothing is typed twice; everyone else is in `birthdays`. The year can be left out: `year_known` is then false and the year in `born` means nothing. The database hides an entry whose first name is Ben or Bridget from that person's own sign-in, using `private.me_name()`. That goes by who is signed in, not by the Everyone/Ben/Bridget switch, so a shared screen shows whatever its sign-in may see. Birthdays aren't on the calendar or copied to Google.
 
 **A profile only one of them sees:** a row in `kids` with `only_for` set to `Ben` or `Bridget` (`013_only_for.sql`). The database hides it from the other person's sign-in, and the app shows it ("Just for Ben", on the home page) only when that person is picked at the top. It is kept in `own`, apart from `kids`, so it never appears under Children or "About", and it has no "add a job" button because events and jobs are shared. The app can't create one: add the row in the database, after `main` is updated, or the older app lists it as a child. It isn't hidden on a device signed in as Ben, so think about that before the wall iPad.
 
@@ -58,6 +60,7 @@ node tests/logic.mjs                  # sentence rules, shops, reader checks, Go
 node tests/meals-database.mjs         # the same for recipes and dinners
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
 node tests/kids-database.mjs           # the same for the children and private profiles
+node tests/birthdays-database.mjs      # the same for birthdays, and nobody sees the entry about themselves
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
 
@@ -88,6 +91,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+- **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
 - **Bridget's profile, for Ben only** went live 2026-12-31, empty. Present ideas are left to the birthdays section. Next: Ben fills it in and says what's missing.
 - **Taking things off the shopping list** was built 2026-12-31. No database change. Possible next: let the reader and Siri hear "we're not having tacos".

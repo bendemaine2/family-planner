@@ -92,4 +92,9 @@ assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.eq
 assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
 { let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
   assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
-console.log('ok   words, shops, children, reader, calendar copy, money, siri, recipes');
+/* kids.js: the birthdays list */
+{ const { people, bornOn } = new Function(js_('words.js') + js_('kids.js') + ';return{people,bornOn}')();
+  assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);
+  const l = people([{ id: 'a', name: 'Robin', born: '2020-02-14', facts: [{ s: 'Good to know', k: 'Present ideas', v: 'Kite' }, { s: 'Sizes', k: 'Shoes', v: '30' }] }, { id: 'b', name: 'Pip', born: null, facts: [] }], [{ id: 'c', name: 'Sam', born: '2000-12-29', year_known: false, ideas: '' }, { id: 'd', name: 'Nana', born: '1950-12-28', year_known: true, ideas: 'Hat' }], T);
+  assert.deepEqual(l.map(p => [p.name, p.next, p.turns, p.ideas]), [['Sam', '2026-12-29', 0, ''], ['Robin', '2027-02-14', 7, 'Kite'], ['Nana', '2027-12-28', 77, 'Hat'], ['Pip', '', 0, '']], 'today first, yesterday goes to next year, no date last') }
+console.log('ok   words, shops, children, birthdays, reader, calendar copy, money, siri, recipes');

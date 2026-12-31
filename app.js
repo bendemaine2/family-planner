@@ -1,10 +1,10 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],own=[],kid='',plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],folks=[],own=[],kid='',plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',person='Everyone',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
 try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july;person=['Everyone','Ben','Bridget'].includes(s.person)?s.person:'Everyone'}catch{}
 const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,person,hide,july}))}catch{}};
-const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',coming:'Coming up',looking:'Looking forward',goals:'Goals',children:'Children'};
+const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',coming:'Coming up',looking:'Looking forward',goals:'Goals',children:'Children',birthdays:'Birthdays'};
 const mine=i=>person==='Everyone'||i.who===person||i.who==='Both'||(!who(i.who)&&i.kind==='job');
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
 const at=k=>items.filter(i=>on(i,k)&&mine(i)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
@@ -71,6 +71,15 @@ function children(){const none=`<p class="empty">${ready?'Add each child to keep
  return(kids.length>1?`<div class="seg pick" role="group" aria-label="Which child">${kids.map(x=>btn('kid','',E(x.name),'',`data-i="${E(x.id)}" aria-pressed="${x===c}"`)).join('')}</div>`:'')+tile('children',E(c.name),`<div class="row">${btn('kidedit','','Change details')}${btn('kidadd','','Add something','pill main')}</div>`,`<div class="body">${b?`<div class="bc hero kb"><span class="cd"><span class="num">${n==='Now'?'Today':n}</span>${w}</span><span class="bt"><span class="bn">${b.turns===1?'First birthday':'Turning '+b.turns}</span><span class="bd">${span({},b.date)} · ${age(c.born,today)} old now · born ${day(c.born).getDate()} ${M[day(c.born).getMonth()]} ${c.born.slice(0,4)}</span><span>${b.ev?btn('plan','','Birthday plans','pill',`data-i="${E(b.ev.id)}"`):btn('bday','','Plan the birthday')}</span></span></div>`:c.born?'':btn('kidedit','','Add date of birth')}
  <div class="two kidp"><div>${set('Coming up',a.events,ul(eventRow),'Nothing yet.')}${set('To do',a.jobs,l=>l.map(x=>line(...x)).join(''),'No jobs.')}${a.often.length?set('Every week',a.often,ul(routine)):''}</div><div>${facts(c)}</div></div></div>`)+`<p class="kidnew">${btn('kidedit','new','Add another child','more')}</p>`}
 
+/* birthdays: the children and anyone else added here, with present ideas for each */
+const folk=()=>people(kids,folks,today);
+const ddmm=k=>{const d=day(k);return d.getDate()+' '+M[d.getMonth()].slice(0,3)};
+const turning=p=>p.next?[p.turns?'Turning '+p.turns:'',D[day(p.next).getDay()].slice(0,3)+' '+ddmm(p.next)].filter(Boolean).join(' · '):'No birthday yet';
+const ideasFor=p=>{const n=ideaList(p.ideas).length;return n?n+(n===1?' present idea':' present ideas'):'No present ideas yet'};
+function birthdays(){const l=folk(),empty=`<p class="empty">${ready?'Add the people you buy presents for, and jot ideas down as you think of them.':'Opening…'}</p>`;
+ if(page==='home'){const soon=l.filter(p=>p.next).slice(0,3);return tile('birthdays','Birthdays','',`<div class="body">${soon.length?`<ul class="count">${soon.map(p=>`<li><button data-a="birth" data-i="${E(p.id)}">${count(p.next)}<span>${E(p.name)}<small>${turning(p)}</small><small>${ideasFor(p)}</small></span></button></li>`).join('')}</ul>`:l.length?'<p class="empty">No dates yet.</p>':empty}${btn('page','birthdays',l.length>soon.length?`See all ${l.length}`:l.length?'All birthdays':'Add a birthday','more')}</div>`)}
+ return tile('birthdays','Birthdays',btn('birth','','Add someone','pill main'),`<div class="body">${l.length?`<div class="cards">${l.map(p=>`<button class="bc" data-a="birth" data-i="${E(p.id)}">${count(p.next)}<span class="bt"><span class="bn">${E(p.name)}</span><span class="bd">${turning(p)}</span>${p.ideas.trim()?`<ul class="gifts">${ideaList(p.ideas).map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:'<span class="bd">No present ideas yet</span>'}</span></button>`).join('')}</div>`:empty}</div>`)}
+
 /* goals: money saved, times done, or a set of jobs finished */
 const prog=g=>{const[h,w]=g.kind==='jobs'?tally(g.id):[g.have,g.want];return{h,w,pct:w?Math.min(100,h/w*100):0,text:g.kind==='$'?`${$$(h)} of ${$$(w)}`:g.kind==='jobs'?`${h} of ${w} jobs`:`${h} of ${w}`}};
 function pace(g){const p=prog(g);if(p.w&&p.h>=p.w)return'Done!';if(!g.by)return'';if(g.by<today)return'The date has passed';const left=Math.max(1,gap(today,g.by)/30.4),need=(p.w-p.h)/left,b=day(g.by),by=`by ${b.getDate()} ${M[b.getMonth()]}${g.by.slice(0,4)>plus(today,180).slice(0,4)?' '+g.by.slice(0,4):''}`;
@@ -123,9 +132,9 @@ const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p 
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
  document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
- $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=['shopping','meals','money','children'].includes(page);
+ $('people').innerHTML=['Everyone','Ben','Bridget'].map(x=>btn('person',x,x,'',`aria-pressed="${x===person}"`)).join('');$('people').hidden=['shopping','meals','money','children','birthdays'].includes(page);
  $('note').textContent=problem;$('note').hidden=!problem;
- $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}<div class="duo">${coming()}${looking()}</div>${children()}${profiles()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='coming'?coming():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
+ $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}<div class="duo">${coming()}${looking()}</div><div class="duo">${children()}${birthdays()}</div>${profiles()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='coming'?coming():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='birthdays'?birthdays():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
  document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
  $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
  if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
@@ -153,10 +162,10 @@ function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const o
  const names=out.map(o=>`${o.name} (${place(o)})`).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml;
- try{[a,b,c,m,o,t,ch,rc,ml]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts,only_for')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today))])}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml,bd;
+ try{[a,b,c,m,o,t,ch,rc,ml,bd]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts,only_for')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today)),every(()=>sb.from('birthdays').select('id,name,born,year_known,ideas'))])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);folks=bd;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const byAge=(a,b)=>(a.born||'9')<(b.born||'9')?-1:(a.born||'9')>(b.born||'9')?1:a.name.localeCompare(b.name);
 const get=id=>items.find(i=>i.id===id);
@@ -189,6 +198,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='kidedit')return openKid(d?null:child());
  if(a==='kidadd')return openEd({title:'',kind:'job',date:'',kids:[child().id]});
  if(a==='bday'){const c=child();return openEd({title:c.name+'’s birthday',kind:'event',big:true,date:birthday(c.born,today).date})}
+ if(a==='birth')return openPerson(folk().find(p=>p.id===id));
  if(a==='fact')return openFact(+d);
  if(a==='newfact')return openFact(-1,{s:d,k:id||'',v:''});
  if(a==='goal')return openGoal(goals.find(g=>g.id===id));
@@ -248,6 +258,17 @@ function openFact(n,f=child().facts[n]){editing=child();nth=n;$('f-h').textConte
 const refact=f=>{const c=[...kids,...own].find(x=>x.id===editing.id)||editing,was=editing.facts[nth],at=was?c.facts.findIndex(x=>x.s===was.s&&x.k===was.k):-1,l=[...c.facts];if(at<0){if(f)l.push(f)}else l.splice(at,1,...(f?[f]:[]));return[{...c,facts:l},()=>saveKid(c)]};
 $('f-cancel').onclick=()=>$('factd').close();$('f-del').onclick=()=>{const[c,back]=refact(null);$('factd').close();saveKid(c,'Deleted “'+editing.facts[nth].k+'”',back)};
 $('ff').onsubmit=async e=>{e.preventDefault();const f={s:$('f-s').value,k:$('f-k').value.trim(),v:$('f-v').value.trim(),at:today};if(!f.k||!f.v)return;const[c,back]=refact(f);if(await saveKid(c,'Saved',back))$('factd').close()};
+/* someone's birthday and present ideas. A child's are saved on the child, so they show on their page too. */
+async function savePerson(p,msg,back){folks=put(folks,p);draw();busy++;const{error}=await sb.from('birthdays').upsert(p);busy--;if(error){toast(error.code==='42501'?'Your own entry is hidden from you, so presents stay a surprise.':'That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
+async function dropPerson(p){folks=folks.filter(x=>x.id!==p.id);draw();busy++;const{error}=await sb.from('birthdays').delete().eq('id',p.id);busy--;if(error){toast('That didn’t delete. Please try again.');return load()}toast('Deleted “'+p.name+'”',()=>savePerson(p))}
+function openPerson(p){editing=p||{};const b=p?.born?day(p.born):null;$('b-h').textContent=p?p.name:'Add someone';$('b-name').value=p?.name||'';$('b-who').hidden=$('b-hid').hidden=!!p?.kid;$('b-name').required=!p?.kid;$('b-day').value=b?b.getDate():'';$('b-month').value=b?b.getMonth()+1:'';$('b-year').value=b&&p.year?b.getFullYear():'';$('b-ideas').value=p?.ideas||'';$('b-bad').textContent='';$('b-del').hidden=!p||p.kid;pop('birthd')}
+$('b-month').innerHTML='<option value="">Month</option>'+M.map((m,n)=>`<option value="${n+1}">${m}</option>`).join('');
+$('b-cancel').onclick=()=>$('birthd').close();$('b-del').onclick=()=>{const p=folks.find(x=>x.id===editing.id);$('birthd').close();if(p)dropPerson(p)};
+$('bf').onsubmit=async e=>{e.preventDefault();const p=editing,y=$('b-year').value,born=bornOn($('b-day').value,$('b-month').value,y),ideas=$('b-ideas').value.trim(),bad=t=>{$('b-bad').textContent=t};
+ if(born===''||born===null&&y)return bad('Please choose a day and month that go together.');if(born>today)return bad('That date hasn’t happened yet.');
+ if(p.kid){if(born&&!y)return bad('Please add the year, so their age is right.');const c=kids.find(x=>x.id===p.id);if(!c)return $('birthd').close();const at=c.facts.findIndex(isIdeas),facts=c.facts.filter(f=>!isIdeas(f));if(ideas)facts.splice(at<0?facts.length:at,0,ideas===p.ideas.trim()&&at>=0?c.facts[at]:{s:'Good to know',k:IDEAS,v:ideas,at:today});
+  if(await saveKid({...c,born,facts},'Saved',()=>saveKid(c)))$('birthd').close();return}
+ const old=folks.find(x=>x.id===p.id),n={id:old?.id||crypto.randomUUID(),name:$('b-name').value.trim(),born,year_known:!!y,ideas};if(!n.name)return;if(await savePerson(n,old?'Saved':'Added '+n.name,()=>old?savePerson(old):dropPerson(n)))$('birthd').close()};
 $('d-close').onclick=()=>$('dayd').close();$('dayd').onclose=()=>{shown=null};$('d-add').onclick=()=>openEd({title:'',kind:'job',date:shown});
 $('e-kind').onchange=$('e-big').onchange=$('e-important').onchange=kindOf;$('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();remove(editing)};
@@ -377,8 +398,8 @@ setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;
 let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;route(location.hash.slice(1));show(true);hint();draw();load();
- channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();kids=[];own=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+ channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals','birthdays'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();kids=[];folks=[];own=[];plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
