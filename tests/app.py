@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'into_job')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'into_job', 'private')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -187,8 +187,8 @@ def siri(b):
 
 def children(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); body = lambda: g.inner_text('#main')
-    assert g.locator('.kids button').count() == 3 and '3 years, 9 months' in g.inner_text('.kids')
-    g.tap('.kids [data-i=c1]'); g.wait_for_timeout(60); assert fits(g) and g.evaluate('location.hash') == '#children/c1' and not g.locator('#people').is_visible()
+    assert g.locator('section[aria-label=Children] .kids button').count() == 3 and '3 years, 9 months' in g.inner_text('section[aria-label=Children] .kids')
+    g.tap('.kids [data-i=c1]'); g.wait_for_timeout(60); assert fits(g) and g.evaluate('location.hash') == '#children/c1'
     for t in ['Turning 7', 'Robin’s dentist', 'Label Rob’s lunchbox', 'Every Friday, 4 pm', 'Still right?']: assert t in body(), t
     assert 'Juno starts preschool' not in body() and 'Nappies' not in body()
     if SHOTS: g.screenshot(path=f'{SHOTS}/child-phone.png', full_page=True)
@@ -212,12 +212,12 @@ def children(b):
     assert not g.problems, g.problems
 
 def profile(b):
-    # Ben's page about Bridget shows only when Ben is picked. The database keeps it from Bridget's sign-in (tests/kids-database.mjs)
+    # Ben's page about Bridget is there whenever Ben is signed in, with nothing to pick, and never for Bridget (the database's side is in tests/kids-database.mjs)
+    g = ready(open_page(b, before="self.__me='Bridget';")); assert 'Just for' not in g.inner_text('#main') and 'Only you' not in g.inner_text('#main')
+    g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3  # not by its address either
     g = ready(open_page(b)); mine = lambda: g.locator('section[aria-label="Just for Ben"]'); row = lambda: next(r for r in rows(g, 'kids') if r['id'] == 'c9')
-    pick = lambda p: (g.tap(f'[data-a=person][data-d={p}]'), g.wait_for_timeout(60))
-    assert mine().count() == 0; pick('Bridget'); assert mine().count() == 0 and 'Only you' not in g.inner_text('#main')
-    g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3; g.click('#home')  # not by its address either
-    pick('Ben'); assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
+    assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
+    top = lambda n: g.locator(f'section[aria-label="{n}"]').bounding_box()['y']; assert top('Calendar') < top('Children') < top('Just for Ben') < top('Money')  # not in the way at the top of a phone
     if SHOTS: g.wait_for_timeout(200); mine().scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/profile-home.png')
     g.tap('[data-a=kid][data-i=c9]'); g.wait_for_timeout(60); body = g.inner_text('#main'); assert 'Blue tulips' in body and 'Birthday' in body and 'Nappies' not in body and fits(g)
     assert 'Bridget can see it' in g.inner_text('#read') and g.locator('[data-a=bday],[data-a=kidadd]').count() == 0  # nothing here quietly makes a shared event
@@ -270,7 +270,7 @@ def into_job(b):
 def birthdays(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
     assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
-    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards .bc').count() == 5 and fits(g) and not g.locator('#people').is_visible()
+    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards .bc').count() == 5 and fits(g)
     order = [r['next'] for r in g.evaluate("(async()=>{const s=supabase.createClient();return people((await s.from('kids').select().range()).data,(await s.from('birthdays').select().range()).data,'2026-12-29')})()")]; assert order == sorted(order)
     assert 'Turning 7' in card('Robin').inner_text() and 'A book about whales' in card('Robin').inner_text() and 'Turning' not in card('Sam').inner_text() and 'Turning' in card('Nana').inner_text()
     # a child's date and ideas live on the child, so they're never typed twice
@@ -291,9 +291,40 @@ def birthdays(b):
     g.evaluate("self.__refuse='42501'"); g.tap('.top [data-a=birth]'); g.fill('#b-name', 'Ben'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'surprise' in g.inner_text('#toast') and one('Ben') is None
     assert not g.problems, g.problems
 
+def private(b):
+    # "Only I can see this" on jobs and events. The database's side is in tests/private-database.mjs
+    g = ready(open_page(b)); row = lambda t: next(r for r in rows(g, 'items') if r['title'] == t); tid = lambda t: row(t)['id']; body = lambda: g.inner_text('#main')
+    assert g.locator('#people,[data-a=person]').count() == 0 and 'Return gym clothes' in body() and 'Playdate at the park' in body()  # everyone's things, no menu
+    i = tid('Playdate at the park'); card = f'.day [data-a=open][data-i={i}]'; g.tap(card); assert not g.is_checked('#e-only') and g.locator('#e-who').is_visible()
+    g.check('#e-only'); assert not g.locator('#e-who').is_visible()
+    if SHOTS: g.wait_for_timeout(400); g.screenshot(path=f'{SHOTS}/private-tick.png')
+    g.tap('#ed .main'); g.wait_for_timeout(100); r = row('Playdate at the park'); assert (r['only_for'], r['who']) == ('Ben', 'Ben') and 'Only you' in g.inner_text(card) and g.inner_text('#toast span') == 'Only you can see it now: Playdate at the park'
+    g.tap('#toast button'); g.wait_for_timeout(100); r = row('Playdate at the park'); assert (r['only_for'], r['who']) == (None, 'Bridget') and 'Only you' not in g.inner_text(card)
+    # a job: no "who" button to share it by accident, and ticking it off keeps it private
+    g.tap('.jr .name:has-text("Sort January care")'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(100); j = tid('Sort January care')
+    assert g.locator(f'[data-a=who][data-i={j}]').count() == 0 and 'Only you' in g.inner_text('section[aria-label=Jobs]')
+    if SHOTS: g.locator('section[aria-label=Jobs]').scroll_into_view_if_needed(); g.wait_for_timeout(300); g.screenshot(path=f'{SHOTS}/private-jobs.png'); g.evaluate('scrollTo(0,0)')
+    g.locator(f'[data-a=tick][data-i={j}]').first.tap(); g.wait_for_timeout(100); assert row('Sort January care')['only_for'] == 'Ben' and row('Sort January care')['done_at']
+    # an event with jobs takes them with it, new jobs for it are private too, and undo puts back only what changed
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.tap('#p-edit'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(150)
+    jobs = lambda: {r['title']: r['only_for'] for r in rows(g, 'items') if r['part_of'] == 'bp'}; assert set(jobs().values()) == {'Ben'} and len(jobs()) == 3
+    g.tap('#toast button'); g.wait_for_timeout(200); assert set(jobs().values()) == {None} and row('Birthday party')['only_for'] is None and row('Order the cake')['who'] == 'Bridget'
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.tap('#p-edit'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(150)
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.fill('#p-new', 'Hide the present'); g.tap('#p-add button'); g.wait_for_timeout(100); assert row('Hide the present')['only_for'] == 'Ben'; g.tap('#p-close')
+    # added from the bar: ticked on the check screen
+    g.evaluate(answers([item('job', 'Book the surprise')])); add(g, 'surprise'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-only'); g.tap('#ed .main'); assert 'Only you can see this' in g.inner_text('#c-list') and g.locator('#c-list [data-a=dwho]').count() == 0
+    if SHOTS: g.screenshot(path=f'{SHOTS}/private-check.png')
+    g.tap('#c-save'); g.wait_for_timeout(150); assert row('Book the surprise')['only_for'] == 'Ben'
+    # a screen that's behind can't share something the other device just made private
+    g.evaluate("i=>{const c=supabase.createClient();return c.from('items').upsert({id:i,only_for:'Ben'})}", tid('School shoes')); g.locator('.jr:has-text("School shoes") [data-a=who]').tap(); g.wait_for_timeout(100); assert row('School shoes')['only_for'] == 'Ben' and row('School shoes')['who'] == 'Ben'
+    # on Bridget's sign-in the tick puts their name on it, and a sign-in the app can't name isn't offered it
+    g.click('[data-a=mode][data-d=month]'); g.wait_for_timeout(60); assert fits(g) and not g.problems, g.problems
+    g = ready(open_page(b, before="self.__me='Bridget';")); g.tap('.jr .name:has-text("Sort January care")'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(100); assert next(r for r in rows(g, 'items') if r['title'] == 'Sort January care')['only_for'] == 'Bridget'
+    g = ready(open_page(b, fake=FAKE.replace("self.__me||'Ben':", "null:"))); g.tap('.jr .name:has-text("Sort January care")'); assert not g.locator('#e-only').is_visible() and not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, into_job]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, into_job, private]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

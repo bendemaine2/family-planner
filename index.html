@@ -82,6 +82,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 .jr{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:52px}
 .jr .name{flex:1;padding:8px 4px;min-height:44px;font-size:17px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}.jr small{display:block;color:var(--soft);font-size:14px;font-weight:400}
 .who{flex:none;min-width:78px;min-height:44px;border-radius:22px;text-align:center;font-weight:700;font-size:15px;padding:0 10px;background:var(--c);color:var(--on)}
+.who.only{display:flex;align-items:center;justify-content:center;gap:5px;background:var(--event);color:var(--ink)}.lock{width:1em;height:1em;flex:none;vertical-align:-.12em;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2.4}.who .lock{margin:0}
 .who.none{background:none;border:2px dashed var(--soft);color:var(--ink)}
 .full .lists{display:grid;gap:14px 40px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
 .full .lists h3{margin:0 0 4px;font:700 24px/1.1 "Bricolage Grotesque",Figtree,sans-serif;color:var(--ink)}.full .lists h3.hot{color:var(--warn)}
@@ -90,7 +91,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
 
-@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children],.p-home [aria-label=Birthdays]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children],.p-home [aria-label=Birthdays],.p-home [aria-label^="Just for"]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
  .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
@@ -172,7 +173,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <label class="ck"><input id="see" type="checkbox">Show password</label>
 <button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
 <div id="app" hidden><div class="wrap">
-<header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div><div class="seg" id="people" role="group" aria-label="Whose"></div></header>
+<header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div></header>
 <div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button type="button" id="mic" aria-pressed="false" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="pill" id="go">Add</button></form><p id="read" aria-live="polite"></p></div>
 <p id="note" role="status" hidden></p>
 <main id="main"></main>
@@ -181,7 +182,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
 <label class="w ck"><input id="e-job" type="checkbox">It’s a job, to tick off when it’s done</label>
-<label class="w">Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
+<label class="w ck" id="ol"><input id="e-only" type="checkbox">Only I can see this</label>
+<label class="w" id="wl">Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
 <label>Day<input id="e-date" type="date"></label><label>Repeats<select id="e-rep"><option value="">Never</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every fortnight</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
 <label>Starts<input id="e-time" type="time"></label><label>Ends<input id="e-end" type="time"></label>
 <label class="w" id="ul">Last day, if it’s more than one<input id="e-until" type="date"></label>
