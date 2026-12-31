@@ -26,6 +26,14 @@ assert.equal(read('Bridget to call the dentist tomorrow', T).who, 'Bridget');
 const names = l => l && l.map(x => x.name).join(), past = [{ name: 'Vanilla ice cream', shop: 'Woolworths', section: '', chosen: true }, { name: 'Milk', shop: 'Harris Farm', section: 'Dairy' }], at = n => shops.shopFor(n, past).shop;
 assert.equal(names(shops.shopping('milk, eggs and bread')), 'Milk,Eggs,Bread'); assert.equal(shops.shopping('Buy nappies on Wednesday'), null); assert.equal(shops.shopping('Tea party'), null);
 assert.deepEqual(['Chocolate ice cream', 'milk', 'Thickened cream', 'Birthday candles', 'Salmon'].map(at), ['Woolworths', 'Harris Farm', 'Aldi', 'Woolworths', 'Harris Farm']);
+assert.equal(read('Swim on sun', T).date, '2027-01-03'); assert.equal(read('Pack sun cream', T).date, '');
+{ const C = 'Chemist Warehouse', all = (l, shop) => l.forEach(n => assert.equal(at(n), shop, n));
+  all(['Wet wipes', 'Baby wipes', 'Nappy cream', "Kids' Panadol", 'Kids panadol', "Children's ibuprofen", 'Skin care', 'Moisturiser', 'Sun lotion', 'Sunscreen', 'Vitamins', 'Vitamin D', 'Hand cream'], C);
+  all(['Kitchen wipes', 'Hand soap', 'Shampoo', 'Dishwasher tablets', 'Olive oil', 'Sour candy'], 'Woolworths'); all(['Nappies', 'Formula', 'Thickened cream', 'Butter'], 'Aldi');
+  for (const t of ['wet wipes', 'nappy cream', 'kids panadol', 'sun lotion', 'vitamins', 'add wet wipes to the shopping list']) assert.deepEqual(shops.shopping(t)?.map(x => x.shop), [C], t);
+  assert.equal(names(shops.shopping('wet wipes, nappy cream, sun lotion and vitamins')), 'Wet wipes,Nappy cream,Sun lotion,Vitamins');
+  const moved = [{ name: 'Nappy cream', shop: 'Aldi', section: 'Baby', chosen: true }], put = n => shops.shopFor(n, moved).shop;
+  assert.deepEqual([put('Thickened cream'), put('Nappy cream'), shops.shopFor('Cream', [{ ...moved[0], shop: C }]).shop], ['Aldi', 'Aldi', 'Aldi'], 'nappy cream never moves the cooking kind') }
 
 /* kids.js: ages, birthdays and whose thing it is */
 const k = new Function(js_('words.js') + js_('kids.js') + ';return{age,birthday,named,kidsOf}')(), pair = [{ id: 'a', name: 'Robin', also: 'Rob, Bobbin' }, { id: 'b', name: 'Zoë', also: '' }];
@@ -39,6 +47,7 @@ const it = x => ({ type: 'event', title: 'dentist', amount: '', who: '', date: '
 assert.equal(one({}, 'dentist at 3').time, '15:00'); assert.equal(one({}, 'dentist on tuesday').time, '', 'a time nobody said is dropped');
 assert.equal(one({ date: '2027-02-31' }, '3').kind ?? one({ date: '2027-02-31' }, '3').type, 'job'); assert.equal(one({ date: '2026-12-01' }, '3').check, 'This day has already passed');
 assert.deepEqual(clean({ items: [it({ type: 'shopping', title: 'milk', shop: 'Nowhere', section: 'x', shop_named: true })] }, T).items[0], { type: 'shopping', title: 'Milk', amount: '', check: '', shop: 'Woolworths', section: '', named: false });
+assert.equal(clean({ items: [it({ type: 'shopping', title: 'wet wipes', shop: 'Chemist Warehouse', section: 'Baby' })] }, T).items[0].shop, 'Chemist Warehouse');
 assert(almanac(T).includes('Thu 2027-01-07')); assert(/"next Thursday" is 2027-01-07; "Thursday week" is 2027-01-07/.test(system(T, '', '', '')));
 await assert.rejects(ask({ text: 'x', today: T, key: 'k' }, async () => new Response('{"error":{"message":"Your credit balance is too low"}}', { status: 400 })), e => e.reason === 'credit');
 

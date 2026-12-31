@@ -1,5 +1,5 @@
 /* Reading a recipe out of screenshots: what we ask Claude, and a careful check of what comes back. No network settings or database here, so it can be tested alone. */
-export const SHOPS = ['Woolworths', 'Aldi', "Panetta's", 'Harris Farm', 'Health food store']; // the same lists as shops.js; the tests check that
+export const SHOPS = ['Woolworths', 'Aldi', "Panetta's", 'Harris Farm', 'Health food store', 'Chemist Warehouse']; // the same lists as shops.js; the tests check that
 export const SECTIONS = ['Fruit and veg', 'Bakery', 'Meat and fish', 'Dairy', 'Tins and jars', 'Sauces and oils', 'Spreads', 'Breakfast', 'Pantry', 'Tea and coffee', 'Chilled and frozen', 'Drinks', 'Baby', 'Household', 'Bathroom'];
 export const MOST = 8; // pictures in one go
 
