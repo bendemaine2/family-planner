@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'children', 'profile', 'coming', 'birthdays', 'into_job')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'into_job')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -163,6 +163,20 @@ def not_needed(b):
     g.tap('#toast button'); g.wait_for_timeout(100); r = row('Mince'); assert r['needed'] and r['amount'] == was['amount'] == '500g'
     assert fits(g) and not g.problems, g.problems
 
+def usuals(b):
+    # things bought often join the usuals by themselves; unticking one keeps it off, and undo brings it back
+    g = ready(open_page(b)); g.click('[data-a=page][data-d=shopping]'); box = lambda: g.inner_text('.usual'); row = lambda n: next(r for r in rows(g, 'shopping') if r['name'] == n)
+    assert 'Oat milk' in box() and 'Cheese' in box() and 'Party hats' not in box() and 'Sunscreen' not in box()
+    if SHOTS: g.locator('.usual').scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/usuals.png')
+    g.tap('.usual >> text=Oat milk'); g.wait_for_timeout(100); g.tap('[data-a=thing] >> text=Oat milk'); g.wait_for_selector('#shd[open]')
+    assert g.is_checked('#s-usual') and g.locator('#s-why').is_visible()
+    if SHOTS: g.screenshot(path=f'{SHOTS}/usuals-why.png')
+    g.click('#shf .main'); g.wait_for_timeout(100); r = row('Oat milk'); assert not r['usual'] and not r['not_usual'] and len(r['bought_days']) == 3, 'saving something else leaves it to the app'
+    g.tap('[data-a=thing] >> text=Oat milk'); g.uncheck('#s-usual'); g.click('#shf .main'); g.wait_for_timeout(100); assert row('Oat milk')['not_usual']
+    g.tap('[aria-label="Not needed: Oat milk"]'); g.wait_for_timeout(100); assert 'Oat milk' not in box()
+    g.tap('[data-a=thing] >> text=Mince'); assert not g.is_checked('#s-usual') and not g.locator('#s-why').is_visible(); g.check('#s-usual'); g.click('#shf .main'); g.wait_for_timeout(100)
+    assert row('Mince')['usual'] and not row('Mince')['not_usual'] and fits(g) and not g.problems, g.problems
+
 def siri(b):
     g = ready(open_page(b)); g.evaluate("CONFIG.url='https://example.test'"); g.click('#siri'); g.wait_for_selector('#sirid[open]'); assert not g.locator('#y-key').is_visible()
     g.evaluate('self.__noKey=1'); g.click('#y-make'); g.wait_for_timeout(60); assert 'try again' in g.inner_text('#y-bad'); g.evaluate('self.__noKey=0')
@@ -279,7 +293,7 @@ def birthdays(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, children, profile, coming, birthdays, into_job]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, into_job]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

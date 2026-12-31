@@ -31,6 +31,9 @@ function shopFor(name,past=[]){const exact=past.find(s=>s.shop&&same(s.name)===s
  const g=guess(name),last=n=>same(n).replace('ice cream','icecream').split(' ').at(-1),alike=past.find(s=>s.chosen&&s.shop&&last(s.name)===last(name));
  return alike?{shop:alike.shop,section:alike.section||g?.section||''}:{shop:g?.shop||HOME_SHOP,section:g?.section||''}}
 const same=n=>n.toLowerCase().replace(/[’']/g,'').replace(/ies$/,'y').replace(/(o|ch|sh)es$/,'$1').replace(/([^s])s$/,'$1');
+/* The usuals work themselves out from the days a thing was bought: three or more times, spread over at least two weeks. It drops off again once it has gone three times as long as normal without being bought (and at least four weeks). What a person ticked or unticked always wins. */
+const often=(days,today)=>{const d=[...days].sort().slice(-6).map(k=>Date.parse(k)/864e5),all=d.at(-1)-d[0];return d.length>2&&all>=14&&Date.parse(today)/864e5-d.at(-1)<=Math.max(28,3*all/(d.length-1))};
+const isUsual=(s,today)=>!!s.usual||!s.notUsual&&often(s.days||[],today);
 /* "2 packs of nappies" -> Nappies, 2 packs */
 function thing(t){let s=t.trim().replace(/[’]/g,"'").replace(/^(?:some|more|a few|a|an|the|any)\s+/i,'').replace(/[.!]+$/,''),amount='';
  const m=s.match(/^(\d+(?:\.\d+)?\s?(?:x|kg|g|ml|l|litres?|packs?|packets?|bags?|boxes|box|bottles?|cartons?|dozen|bunch(?:es)?|loaves|loaf)?(?:\s+of)?)\s+(?=\S)/i);

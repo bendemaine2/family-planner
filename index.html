@@ -238,7 +238,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <label>How much<input id="s-amount" maxlength="40" placeholder="2 packs"></label>
 <label>Shop<select id="s-shop"></select></label>
 <label class="w">Part of the shop<select id="s-section"></select></label>
-<label class="w ck"><input id="s-usual" type="checkbox">One of our usuals</label>
+<label class="w ck"><input id="s-usual" type="checkbox">One of our usuals</label><p class="w sub" id="s-why" hidden>It’s here because you buy it often. Untick it to take it off.</p>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="s-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="s-cancel">Cancel</button><button class="pill main">Save</button></span></div>
 </form></dialog>
 <dialog id="cookd" aria-labelledby="o-h"><h2 id="o-h"></h2><p class="sub" id="o-serves"></p><label>Dinner on<select id="o-day"></select></label><h3>Ingredients</h3><ul id="o-ing"></ul><button class="pill" id="o-shop">What do we need to buy?</button><div id="o-steps"><h3>Method</h3><ol id="o-how"></ol></div><div class="row foot"><button class="pill" id="o-edit">Change recipe</button><button class="pill main" id="o-close">Close</button></div></dialog>

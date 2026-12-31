@@ -36,6 +36,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Meals:** The recipe search looks at names and ingredients (`search` in `meals.js`), and typing when choosing a dinner narrows the list the same way. `draw()` leaves the search box alone while someone is typing in it. Add a recipe, choose screenshots, check it, Save. Pick a dinner for each of the next seven days, or type one like "Leftovers". "Shop for these dinners", or ticking recipes, opens "What do you need?": nothing starts ticked, the same thing in two recipes is added up, and things probably in the cupboard go last. Only what's ticked goes on the shopping list. The app shrinks pictures before sending and cuts long scrolling screenshots into pieces so the words stay readable.
 
+**The usuals:** work themselves out. The database notes the day each time a thing is ticked off as bought (`bought_days`, last 20, kept by a trigger so Siri and older copies of the app count too; the × doesn't count and undo takes the day off). `isUsual()` in `shops.js` shows a thing after three buys spread over at least two weeks, and drops it when it's gone three times its normal gap, or four weeks if longer. The tick "One of our usuals" still wins: ticked is `usual`, unticked is `not_usual`.
+
 **Taking things off the list:** the × beside an item on the shopping page means "not needed": it comes off without counting as bought, and its row stays so the shop is remembered. Delete, inside the item, forgets it altogether.
 
 **Siri:** a loop, as Ben asked: Siri repeats back what it added, asks for anything else or anything to fix, and stops at "no" or "that's all". Each turn saves straight away, so walking off loses nothing. Corrections can only touch what that conversation added (`private.siri_chats`). Exact words are kept 30 days in `private.siri_said`. If Claude can't be reached, the words go on the jobs list as they are. Each person makes their own key in the app ("Set up Siri"); only a scrambled copy is stored, and a new key turns the old one off. The shortcut stops when the answer contains `done`. To try a sentence without saving, post `{"words","today","made":[],"shopping":[]}` to `siri` with the `x-copy-token` header, as for `reader` below.
@@ -62,6 +64,7 @@ node tests/logic.mjs                  # sentence rules, shops, reader checks, Go
 node tests/meals-database.mjs         # the same for recipes and dinners
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
 node tests/kids-database.mjs           # the same for the children and private profiles
+node tests/usuals-database.mjs         # the same for the days things were bought
 node tests/birthdays-database.mjs      # the same for birthdays, and nobody sees the entry about themselves
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
@@ -97,6 +100,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
 - **Bridget's profile, for Ben only** went live 2026-12-31, empty. Present ideas are left to the birthdays section. Next: Ben fills it in and says what's missing.
+- **Usuals that learn** are built and waiting for Ben's yes: run `014_usuals_learnt.sql` first, then `main`. Nothing learnt can show until about two weeks of ticking off. Possible next: put the ones probably running low first.
 - **The × on shopping items** went live 2026-12-31. Taking off a whole dinner's ingredients was tried too, and Ben said not to worry about it, so don't build it again unless he asks.
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".

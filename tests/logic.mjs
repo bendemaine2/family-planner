@@ -91,6 +91,11 @@ assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.eq
 assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
 { let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
   assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
+/* shops.js: working out the usuals */
+{ const { isUsual } = new Function(js_('words.js') + js_('shops.js') + ';return{isUsual}')(), u = (days, x = {}) => isUsual({ usual: false, days, ...x }, T);
+  assert(u(['2026-12-05', '2026-12-12', '2026-12-26']) && !u(['2026-12-12', '2026-12-26']) && !u(['2026-12-24', '2026-12-26', '2026-12-28']), 'three times, over two weeks');
+  assert(!u(['2026-10-01', '2026-10-08', '2026-10-15']) && u(['2026-08-20', '2026-09-25', '2026-11-01']), 'weekly things drop off sooner than monthly ones');
+  assert(!u(['2026-12-05', '2026-12-12', '2026-12-26'], { notUsual: true }) && u([], { usual: true }) && !isUsual({}, T), 'what a person says wins') }
 /* kids.js: the birthdays list */
 { const { people, bornOn } = new Function(js_('words.js') + js_('kids.js') + ';return{people,bornOn}')();
   assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);
