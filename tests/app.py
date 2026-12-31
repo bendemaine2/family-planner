@@ -277,9 +277,11 @@ def into_job(b):
 def birthdays(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
     assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
-    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards .bc').count() == 5 and fits(g)
+    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('button.bc').count() == 5 and fits(g)
     order = [r['next'] for r in g.evaluate("(async()=>{const s=supabase.createClient();return people((await s.from('kids').select().range()).data,(await s.from('birthdays').select().range()).data,'2026-12-29')})()")]; assert order == sorted(order)
     assert 'Turning 7' in card('Robin').inner_text() and 'A book about whales' in card('Robin').inner_text() and 'Turning' not in card('Sam').inner_text() and 'Turning' in card('Nana').inner_text()
+    # other events, worked out for the year ahead
+    days = [x.split('\n')[-2:] for x in g.locator('div.bc').all_inner_texts()]; assert [' '.join(' '.join(x).split()) for x in days] == ['UK Mother’s Day Sun 7 Mar', 'Australian Mother’s Day Sun 9 May', 'UK Father’s Day Sun 20 Jun', 'Australian Father’s Day Sun 5 Sep'], days
     # a child's date and ideas live on the child, so they're never typed twice
     card('Robin').tap(); assert not g.locator('#b-name').is_visible() and not g.locator('#b-del').is_visible() and cursor(g) == ''; was = kid('c1')
     g.fill('#b-ideas', 'Roller skates\nA <b>kite</b>'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'A <b>kite</b>' in card('Robin').inner_text()
