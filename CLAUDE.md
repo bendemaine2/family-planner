@@ -54,6 +54,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Event or job:** one tick box at the top of the change box, "It's a job, to tick off when it's done" (it replaced the Kind menu). Turning an event into a job keeps the day, time, person, notes and repeats, takes it out of Coming up and Looking forward and off the Google calendar, and one over several days becomes a job on its first day. Undo, or unticking, puts it back; only undo also brings back the last day and the two lists.
 
+**Order of the shopping list:** shops in the order of `SHOPS`, then parts of the shop in the order of `SECTIONS`, both in `shops.js`. Ben wants fruit and veg first, then bakery, as you meet them walking in. That's why Panetta's, where most of them come from, leads.
+
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
 
 **Chemist Warehouse:** wipes, nappy cream, children's medicine, sun lotion, skin care and vitamins go there by themselves; nappies and formula stay at Aldi, shampoo and soap at Woolworths. The list of shops is in three places that must match: `shops.js`, `reader/prompt.js` and `recipe/prompt.js`. The split Claude follows is words in `private.reader_about.shops`, so a new shop needs a line there too. Moving one cream by hand never moves the cooking kind (`shopFor()`), and "sun lotion" isn't read as Sunday.
@@ -98,6 +100,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+- **Fruit and veg, then bakery, first on the shopping list** is built, waiting for Ben's yes. Only `main` needs updating.
 - **Chemist Warehouse** as a shop: built, waiting for Ben's yes. To go live: add its line to `private.reader_about.shops`, deploy `reader`, `siri` and `recipe`, then `main`. Nothing to change in the database's shape.
 - **Turning an event into a job** with a tick box went live 2027-01-01.
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
