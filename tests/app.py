@@ -118,7 +118,7 @@ def passwords(b):
 
 def meals(b):
     g = ready(open_page(b)); snap = lambda n: SHOTS and g.screenshot(path=f'{SHOTS}/meals-{n}.png'); amount = lambda n: next((r['amount'], r['shop']) for r in rows(g, 'shopping') if r['name'] == n and r['needed'])
-    assert 'Beef tacos' in g.inner_text('section[aria-label=Meals]'); SHOTS and (g.locator('section[aria-label=Meals]').scroll_into_view_if_needed(), snap('home')); g.click('[data-a=page][data-d=meals]'); snap('page')
+    assert 'Beef tacos' in g.inner_text('section[aria-label=Meals]'); SHOTS and (g.evaluate("document.querySelector('section[aria-label=Meals]').scrollIntoView()"), snap('home')); g.click('[data-a=page][data-d=meals]'); snap('page')
     # shopping for the week: amounts added up, nothing ticked to begin with
     g.click('[data-a=shopweek]'); g.wait_for_selector('#needd[open]'); assert g.is_disabled('#n-save') and g.locator('#n-list .on').count() == 0
     assert '3 · Beef tacos and Lentil soup' in g.inner_text('#n-list') and 'Already on the list (500g)' in g.inner_text('#n-list') and '3 tsp' in g.inner_text('#n-list')
@@ -126,6 +126,12 @@ def meals(b):
     snap('need'); assert g.inner_text('#n-save') == 'Add 3 to the list'; g.click('#n-save'); g.wait_for_timeout(100)
     assert not is_open(g, 'needd') and amount('Mince') == ('1kg', 'Aldi') and amount('Onions') == ('3', 'Aldi') and amount('Red lentils') == ('300g', 'Woolworths')
     g.click('#toast button'); g.wait_for_timeout(100); assert amount('Mince')[0] == '500g' and not [r for r in rows(g, 'shopping') if r['name'] == 'Red lentils']
+    # searching by name or ingredient, while an update arrives mid-word
+    found = lambda: g.locator('#found .t').all_inner_texts(); g.fill('#find', 'carr'); assert found() == ['Lentil soup']; g.wait_for_timeout(400); assert g.evaluate("document.getElementById('find').getBoundingClientRect().top") < 60; snap('search')
+    g.evaluate("self.__same=document.getElementById('find');dispatchEvent(new Event('online'))"); g.wait_for_timeout(500); assert cursor(g) == 'find' and g.evaluate("__same.isConnected") and g.input_value('#find') == 'carr' and found() == ['Lentil soup']
+    g.click('[data-a=pick][data-i=r2]'); assert g.input_value('#find') == 'carr' and 'Shop for Lentil soup' in g.inner_text('#found'); g.click('[data-a=pick][data-i=r2]')
+    g.fill('#find', 'zzz'); assert 'No recipes match' in g.inner_text('#found'); g.fill('#find', ''); assert len(found()) == 3
+    g.click('[data-a=night] >> nth=1'); g.fill('#m-text', 'taco'); assert g.locator('#m-list .t').all_inner_texts() == ['Beef tacos']; g.click('#m-close')
     # just the recipes they pick
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
     # a dinner for a day, from the list, typed, and from the recipe itself
