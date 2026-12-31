@@ -96,18 +96,20 @@ function jobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='
 
 /* shopping */
 const place=s=>s.shop||HOME_SHOP,rank=(l,x)=>{const n=l.indexOf(x);return n<0?99:n};
-const buy=(s,where)=>`<div class="jr ${s.needed?'':'done'}"><button class="tick" data-a="buy" data-i="${E(s.id)}" aria-pressed="${!s.needed}" aria-label="Got it: ${E(s.name)}"><i></i></button><button class="name" data-a="thing" data-i="${E(s.id)}"><span class="t">${E(s.name)}</span>${s.amount||where?`<small>${E([s.amount,where?place(s):''].filter(Boolean).join(' · '))}</small>`:''}</button></div>`;
+const buy=(s,where,x)=>`<div class="jr ${s.needed?'':'done'}"><button class="tick" data-a="buy" data-i="${E(s.id)}" aria-pressed="${!s.needed}" aria-label="Got it: ${E(s.name)}"><i></i></button><button class="name" data-a="thing" data-i="${E(s.id)}"><span class="t">${E(s.name)}</span>${s.amount||where?`<small>${E([s.amount,where?place(s):''].filter(Boolean).join(' · '))}</small>`:''}</button>${x?`<button class="x" data-a="unneed" data-i="${E(s.id)}" aria-label="Not needed: ${E(s.name)}">×</button>`:''}</div>`;
 function shopList(){const need=shop.filter(s=>s.needed).sort((a,b)=>rank(SHOPS,a.shop)-rank(SHOPS,b.shop)||rank(SECTIONS,a.section)-rank(SECTIONS,b.section)||a.name.localeCompare(b.name)),shops=[...new Set(need.map(place))],n=x=>need.filter(s=>place(s)===x).length;
  if(page==='home')return tile('shopping','Shopping',need.length?`<small>${need.length} to buy</small>`:'',`<div class="body lists">${need.length?`<div class="row" style="margin-bottom:4px">${btn('shop','',`All ${need.length}`)}${shops.map(x=>btn('shop',x,`${E(x)} ${n(x)}`)).join('')}</div><div class="peek">${need.slice(0,4).map(s=>buy(s,true)).join('')}${need.length>4?btn('page','shopping',`See the other ${need.length-4}`,'more'):''}</div>`:`<p class="empty">Nothing to buy.</p>${btn('page','shopping','Check the usuals','more')}`}</div>`);
  if(at_shop&&!shops.includes(at_shop))at_shop='';
- const got=shop.filter(s=>!s.needed&&s.bought&&Date.now()-Date.parse(s.bought)<432e5).sort((a,b)=>b.bought.localeCompare(a.bought)),usual=shop.filter(s=>s.usual&&!s.needed&&!got.includes(s)).sort((a,b)=>a.name.localeCompare(b.name));
+ const got=shop.filter(s=>!s.needed&&s.bought&&Date.now()-Date.parse(s.bought)<432e5).sort((a,b)=>b.bought.localeCompare(a.bought)),usual=shop.filter(s=>s.usual&&!s.needed&&!got.includes(s)).sort((a,b)=>a.name.localeCompare(b.name)),dishes=[...new Set(planned())].filter(r=>spare(r,shop,[]).length);
  return tile('shopping','Shopping',`<small>${need.length} to buy</small>`,`<div class="body">${need.length?`<div class="row" role="group" aria-label="Which shop" style="margin-bottom:18px">${btn('shop','',`All ${need.length}`,'pill',`aria-pressed="${!at_shop}"`)}${shops.map(x=>btn('shop',x,`${E(x)} ${n(x)}`,'pill',`aria-pressed="${at_shop===x}"`)).join('')}</div>`:''}
- <div class="lists">${shops.filter(x=>!at_shop||x===at_shop).map(x=>{let last='';return`<div><h3>${E(x)}</h3>${need.filter(s=>place(s)===x).map(s=>{const h=AISLED.includes(x)&&s.section!==last?`<h4>${E(s.section||'Other')}</h4>`:'';last=s.section;return h+buy(s)}).join('')}</div>`}).join('')||'<p class="empty">Nothing to buy. Type in the bar at the top, like “milk, eggs and bread”.</p>'}</div>
+ <div class="lists">${shops.filter(x=>!at_shop||x===at_shop).map(x=>{let last='';return`<div><h3>${E(x)}</h3>${need.filter(s=>place(s)===x).map(s=>{const h=AISLED.includes(x)&&s.section!==last?`<h4>${E(s.section||'Other')}</h4>`:'';last=s.section;return h+buy(s,false,true)}).join('')}</div>`}).join('')||'<p class="empty">Nothing to buy. Type in the bar at the top, like “milk, eggs and bread”.</p>'}</div>
  ${got.length?`<details open><summary>Got it (${got.length})</summary><div class="lists">${got.map(s=>buy(s)).join('')}</div></details>`:''}
+ ${dishes.length?`<div class="usual"><h3>Changed your mind about a dinner?</h3><p>Tap one you’re not having, then choose what comes off the list.</p><div class="row">${dishes.map(r=>btn('nothaving','',E(r.name),'pill',`data-i="${E(r.id)}"`)).join('')}</div></div>`:''}
  ${usual.length?`<div class="usual"><h3>The usuals</h3><p>Running low on any of these? Tap to add.</p><div class="row">${usual.map(s=>`<button class="pill" data-a="need" data-i="${E(s.id)}">+ ${E(s.name)}</button>`).join('')}</div></div>`:''}</div>`)}
 
 /* meals: one dinner a day, and the recipes to choose from */
 const recipe=id=>recipes.find(r=>r.id===id),dinner=k=>meals.find(m=>m.id===k),dish=m=>recipe(m?.recipe)?.name||m?.title||'',night=k=>k===today?'Tonight':nice(k,today)[0].toUpperCase()+nice(k,today).slice(1);
+const planned=()=>[...meals].sort((a,b)=>a.id<b.id?-1:1).map(m=>recipe(m.recipe)).filter(Boolean);
 const nights=()=>[...Array(7)].map((_,n)=>plus(today,n)),cooking=()=>[...new Set(nights().map(k=>recipe(dinner(k)?.recipe)).filter(r=>r?.ingredients.length))];
 const dinnerRow=(k,side)=>{const m=dinner(k),n=dish(m);return`<div class="jr"><button class="name ${n?'':'no'}" data-a="dinner" data-d="${k}"><span class="t">${E(n)||(ready?'Nothing planned':'Opening…')}</span><small>${night(k)}</small></button>${side?btn('night',k,n?'Change':'Choose','side',`aria-label="${n?'Change':'Choose'} dinner: ${night(k)}"`):''}</div>`};
 function mealPage(){if(page==='home')return tile('meals','Meals','',`<div class="body">${nights().slice(0,2).map(k=>dinnerRow(k)).join('')}${btn('page','meals','Plan the week','more')}</div>`);
@@ -193,6 +195,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='step'){const g=goals.find(x=>x.id===id);return g.kind==='$'?openGoal(g,true):saveGoal({...g,have:g.have+1},'Nice one: '+g.name,()=>saveGoal(g))}
  const s=shop.find(x=>x.id===id);
  if(a==='buy'&&s)return saveShop([{...s,needed:!s.needed,bought:s.needed?new Date().toISOString():'',amount:s.amount}],s.needed?'Got it: '+s.name:'',s.needed?()=>saveShop([s]):null);
+ if(a==='unneed'&&s)return saveShop([{...s,needed:false,bought:''}],'Off the list: '+s.name,()=>saveShop([s])); /* the row stays, so its shop is remembered */
+ if(a==='nothaving')return openOff(recipe(id));
+ if(a==='off'){offs[+d].on=!offs[+d].on;return drawOff()}
  if(a==='need'&&s)return saveShop([{...s,needed:true,amount:'',bought:''}]);
  if(a==='thing'&&s)return openThing(s);
  if(a==='dinner'){const x=recipe(dinner(d)?.recipe);return x?openCook(x):openNight(d)}
@@ -203,7 +208,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='shopweek')return openNeed(cooking());
  if(a==='shoppicked')return openNeed(recipes.filter(r=>picked.has(r.id)));
  if(a==='want'){wants[+d].on=!wants[+d].on;return drawNeed()}
- if(a==='serve')return setNight(nightFor,recipe(id)).then(ok=>ok&&$('nightd').close());
+ if(a==='serve')return swapNight(nightFor,recipe(id)).then(ok=>ok&&$('nightd').close());
  if(a==='fix')return fix(+d);
  if(a==='drop'){drafts.splice(+d,1);return drafts.length?drawDrafts():$('chk').close()}
  if(a==='dwho'){const o=['',...P],x=drafts[+d];x.who=o[(o.indexOf(who(x.who))+1)%4];return drawDrafts()}
@@ -259,14 +264,14 @@ async function keepMeal(k,m){meals=m?put(meals,m):meals.filter(x=>x.id!==k);draw
 async function setNight(k,r,title=''){const was=dinner(k),m=r||title?{id:k,recipe:r?.id||null,title:r?.name||title}:null;if(!m&&!was)return true;if(!await keepMeal(k,m))return false;toast(m?`${night(k)}: ${m.title}`:`${night(k)}: nothing planned`,()=>keepMeal(k,was));return true}
 function openNight(k){nightFor=k;const m=dinner(k);$('m-h').textContent=k===today?'Dinner tonight':'Dinner '+nice(k,today);$('m-text').value=m&&!recipe(m.recipe)?m.title:'';$('m-none').hidden=!m;
  $('m-list').innerHTML=[...recipes].sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<div class="jr"><button class="name" data-a="serve" data-i="${E(r.id)}"><span class="t">${E(r.name)}</span>${m?.recipe===r.id?'<small>Chosen</small>':''}</button></div>`).join('')||'<p class="empty">Recipes you add will be here to choose from.</p>';pop('nightd')}
-$('m-close').onclick=()=>$('nightd').close();$('m-none').onclick=async()=>{if(await setNight(nightFor))$('nightd').close()};
-$('mf').onsubmit=async e=>{e.preventDefault();const v=$('m-text').value.trim();if(v&&await setNight(nightFor,recipes.find(r=>r.name.toLowerCase()===v.toLowerCase()),v))$('nightd').close()};
+$('m-close').onclick=()=>$('nightd').close();$('m-none').onclick=async()=>{if(await swapNight(nightFor))$('nightd').close()};
+$('mf').onsubmit=async e=>{e.preventDefault();const v=$('m-text').value.trim();if(v&&await swapNight(nightFor,recipes.find(r=>r.name.toLowerCase()===v.toLowerCase()),v))$('nightd').close()};
 /* one recipe */
 function openCook(r){if(!r)return;cook=r.id;$('o-h').textContent=r.name;$('o-serves').textContent=r.serves?'Serves '+r.serves:'';$('o-serves').hidden=!r.serves;$('o-ing').innerHTML=r.ingredients.map(i=>`<li>${E(i.name)}<b>${E(i.amount)}</b></li>`).join('')||'<li>None yet</li>';$('o-shop').hidden=!r.ingredients.length;
  const steps=r.method.split('\n').filter(Boolean);$('o-steps').hidden=!steps.length;$('o-how').innerHTML=steps.map(x=>`<li>${E(x)}</li>`).join('');
- const on=nights().find(k=>dinner(k)?.recipe===r.id);$('o-day').innerHTML='<option value="">Choose a day</option>'+nights().map(k=>{const n=dish(dinner(k));return`<option value="${k}">${night(k)}${n&&dinner(k).recipe!==r.id?' (instead of '+E(n)+')':''}</option>`}).join('');$('o-day').value=on||'';pop('cookd')}
-$('o-day').onchange=async()=>{const k=$('o-day').value;if(k)await setNight(k,recipe(cook))};
-$('o-close').onclick=()=>$('cookd').close();$('o-shop').onclick=()=>{$('cookd').close();openNeed([recipe(cook)].filter(Boolean))};$('o-edit').onclick=()=>{$('cookd').close();openRecipe(recipe(cook))};
+ $('o-not').hidden=!planned().includes(r)&&!spare(r,shop,[]).length;const on=nights().find(k=>dinner(k)?.recipe===r.id);$('o-day').innerHTML='<option value="">Choose a day</option>'+nights().map(k=>{const n=dish(dinner(k));return`<option value="${k}">${night(k)}${n&&dinner(k).recipe!==r.id?' (instead of '+E(n)+')':''}</option>`}).join('');$('o-day').value=on||'';pop('cookd')}
+$('o-day').onchange=async()=>{const k=$('o-day').value;if(k){await swapNight(k,recipe(cook));$('o-not').hidden=false}};
+$('o-close').onclick=()=>$('cookd').close();$('o-shop').onclick=()=>{$('cookd').close();openNeed([recipe(cook)].filter(Boolean))};$('o-not').onclick=()=>{$('cookd').close();openOff(recipe(cook))};$('o-edit').onclick=()=>{$('cookd').close();openRecipe(recipe(cook))};
 /* adding or changing one. Screenshots are read by Claude and fill in the boxes; nothing is saved until Save, and the pictures aren't kept. */
 const fill=r=>{sections=r.ingredients;$('r-name').value=r.name;$('r-serves').value=r.serves;$('r-ing').value=toLines(r.ingredients);$('r-how').value=r.method};
 const readingNow=on=>{$('r-shots').disabled=$('r-save').disabled=on;$('r-shots').textContent=on?'Reading the recipe…':shots.length?'Add another screenshot':'Choose screenshots'};
@@ -298,6 +303,20 @@ function drawNeed(){const row=(w,n)=>{const have=onList(w.name),sub=[w.amount,w.
  $('n-all').textContent=n===wants.length?'Untick all':'Tick all';$('n-save').textContent=n?`Add ${n} to the list`:'Add to the list';$('n-save').disabled=!n}
 $('n-all').onclick=()=>{const on=wants.some(w=>!w.on);for(const w of wants)w.on=on;drawNeed()};$('n-close').onclick=()=>$('needd').close();
 $('n-save').onclick=async()=>{const l=wants.filter(w=>w.on).map(w=>{const{buy,check,...t}=toBuy(w.name,addUp(onList(w.name)?.amount,w.amount),'',w);return{...t,sorted:true}});$('n-save').disabled=true;const a=await addShop(l);if(!a)return drawNeed();$('needd').close();picked.clear();draw();toast(l.length===1?`${l[0].name} is on the shopping list`:`${l.length} things are on the shopping list`,a.undo)};
+/* no longer having a dinner: what comes off the list? Opened after a dinner is changed (back undoes that), or from the list or the recipe, when Save takes it off the dinners too */
+let offs=[],offFor=null,offBack=null;
+async function swapNight(k,r,title){const was=dinner(k),old=recipe(was?.recipe);if(!await setNight(k,r,title))return false;if(old&&!planned().some(x=>x.id===old.id)&&spare(old,shop,[]).length)openOff(old,()=>keepMeal(k,was));return true}
+function openOff(r,back){if(!r)return;offFor=r;offBack=back||null;offs=spare(r,shop,[...new Set(planned())].filter(x=>x.id!==r.id));const on=meals.filter(m=>m.recipe===r.id).map(m=>night(m.id).toLowerCase()==='tonight'?'tonight':nice(m.id,today));
+ $('x-h').textContent=`Not having ${r.name}?`;$('x-for').textContent=[on.length?`It comes off your dinners (${on.join(', ')}).`:'',offs.length?'Untick anything you still need.':'Nothing for it is on the shopping list.'].filter(Boolean).join(' ');$('x-close').textContent=back?'Leave the list':'Cancel';drawOff();pop('offd')}
+function drawOff(){const n=offs.filter(o=>o.on).length,at=document.activeElement?.dataset?.d,plans=!offBack&&meals.some(m=>m.recipe===offFor.id);
+ $('x-list').innerHTML=offs.map((o,i)=>{const sub=[o.left?`${o.amount} on the list, leaves ${o.left}`:o.amount,o.also.length?`${o.also.join(' and ')} need${o.also.length>1?'':'s'} it too`:'',o.usual?'One of your usuals':''].filter(Boolean).join(' · ');return`<div class="jr ${o.on?'on':''}"><button class="tick" data-a="off" data-d="${i}" aria-pressed="${o.on}" aria-label="Take off ${E(o.name)}"><i></i></button><button class="name" data-a="off" data-d="${i}" tabindex="-1"><span class="t">${E(o.name)}</span>${sub?`<small>${E(sub)}</small>`:''}</button></div>`}).join('');
+ if(at)$('x-list').querySelector(`.tick[data-d="${at}"]`)?.focus({preventScroll:true});$('x-save').textContent=n?`Take ${n} off the list`:plans?'Just take it off dinners':'Take off the list';$('x-save').disabled=!n&&!plans}
+$('x-close').onclick=()=>$('offd').close();
+$('x-save').onclick=async()=>{const r=offFor,back=offBack,was=offs.filter(o=>o.on).map(o=>[shop.find(s=>s.id===o.id&&s.needed),o]).filter(x=>x[0]),on=back?[]:meals.filter(m=>m.recipe===r.id);$('x-save').disabled=true;
+ /* if the other phone changed the amount meanwhile, work from the new one */
+ const now=was.map(([s,o])=>{const left=s.amount===o.amount?o.left:takeOff(s.amount,r.ingredients.find(i=>same(i.name)===same(s.name))?.amount);return left?{...s,amount:left}:{...s,needed:false,bought:''}});
+ if(now.length&&!await saveShop(now))return drawOff();for(const m of on)if(!await keepMeal(m.id,null))return drawOff();$('offd').close();
+ toast([on.length||back?`Not having ${r.name}`:'',now.length?`${now.length} thing${now.length>1?'s':''} changed on the list`:''].filter(Boolean).join('. '),async()=>{if(was.length)await saveShop(was.map(x=>x[0]));for(const m of on)await keepMeal(m.id,m);if(back)await back()})};
 
 /* the bar at the top */
 const EVERY={1:'day',7:'week',14:'fortnight',m:'month',y:'year'};

@@ -13,3 +13,9 @@ const addUp=(a,b)=>{if(!a||!b)return a||b||'';const x=measure(a),y=measure(b),on
 /* Everything a few recipes need, each thing once. Things probably in the cupboard go last. */
 function needs(recipes){const out=[];for(const r of recipes)for(const i of r.ingredients){const was=out.find(o=>same(o.name)===same(i.name));if(was){was.amount=addUp(was.amount,i.amount);was.staple&&=i.staple;if(!was.from.includes(r.name))was.from.push(r.name)}else out.push({...i,from:[r.name]})}
  return[...out.filter(i=>!i.staple),...out.filter(i=>i.staple)]}
+/* The other way round: "3" less "1" leaves "2". Empty means there's nothing left, or no way to tell. */
+const takeOff=(a,b)=>{if(!a||!b)return'';const l=a.split(' + '),i=l.indexOf(b);if(l.length>1&&i>=0){l.splice(i,1);return l.join(' + ')}
+ const x=measure(a),y=measure(b),one=u=>u.toLowerCase().replace(/s$/,'');if(!x||!y||one(x.unit)!==one(y.unit)||x.n-y.n<.01)return'';return addUp(x.n-y.n+' '+x.unit,'0 '+x.unit).replace(/^1 (.*[^s])s$/,'1 $1')};
+/* What's on the shopping list for a recipe they're no longer having. Something another dinner needs, or a usual, starts unticked unless there's a clear amount to leave behind. */
+const spare=(r,list,others)=>needs([r]).flatMap(i=>{const s=list.find(s=>s.needed&&same(s.name)===same(i.name));if(!s)return[];const left=takeOff(s.amount,i.amount),also=others.filter(o=>o.ingredients.some(x=>same(x.name)===same(i.name))).map(o=>o.name);
+ return[{id:s.id,name:s.name,amount:s.amount,left,also,usual:s.usual,on:!!left||!also.length&&!s.usual}]});
