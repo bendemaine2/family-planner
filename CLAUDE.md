@@ -42,6 +42,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Birthdays:** one list, soonest first, with present ideas for each person. The children come from `kids` by themselves (their ideas are the "Present ideas" detail on their page), so nothing is typed twice; everyone else is in `birthdays`. The year can be left out: `year_known` is then false and the year in `born` means nothing. The database hides an entry whose first name is Ben or Bridget from that person's own sign-in, using `private.me_name()`. That goes by who is signed in, not by the Everyone/Ben/Bridget switch, so a shared screen shows whatever its sign-in may see. Birthdays aren't on the calendar or copied to Google.
 
+**A profile only one of them sees:** a row in `kids` with `only_for` set to `Ben` or `Bridget` (`013_only_for.sql`). The database hides it from the other person's sign-in, and the app shows it ("Just for Ben", on the home page) only when that person is picked at the top. It is kept in `own`, apart from `kids`, so it never appears under Children or "About", and it has no "add a job" button because events and jobs are shared. The app can't create one: add the row in the database, after `main` is updated, or the older app lists it as a child. It isn't hidden on a device signed in as Ben, so think about that before the wall iPad.
+
 **Coming up and Looking forward:** two lists Ben and Bridget choose themselves; nothing gets in by itself. Coming up is events ticked "Important" (a first day at school, say), added there directly or with one tap from "Also on the calendar". Looking forward is events ticked "Something to look forward to". An event can be in both, and either can wait without a date. Both are ordinary events, so ones with a date show on the calendar and copy to Google. The reader can set `big` but not `important`; people tick that on the check screen or later.
 
 **Adding something:** known shopping goes straight on the list. Anything else goes to `reader`, then the "Is this right?" screen, then Save. If Claude can't be reached, `words.js` has a go and the screen says so. The check screen also warns when an event or job is already there (`twin()` in `words.js`: same words, same day or repeat; a different time or person counts as different). It only warns; nothing is blocked or merged. Siri doesn't check this yet.
@@ -55,7 +57,7 @@ python3 tests/app.py siri shops       # just the named ones
 node tests/logic.mjs                  # sentence rules, shops, reader checks, Google format, money sums, Siri
 node tests/meals-database.mjs         # the same for recipes and dinners
 node tests/siri-database.mjs          # the Siri database changes in a throwaway database (needs pglite, see the top of the file)
-node tests/kids-database.mjs           # the same for the children: only the family gets in
+node tests/kids-database.mjs           # the same for the children and private profiles
 node tests/birthdays-database.mjs      # the same for birthdays, and nobody sees the entry about themselves
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
@@ -87,8 +89,9 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-- **Birthdays** is built, waiting for Ben's yes. To go live: apply `012_birthdays.sql` first, then `main`. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
+- **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
+- **Bridget's profile, for Ben only** went live 2026-12-31, empty. Present ideas are left to the birthdays section. Next: Ben fills it in and says what's missing.
 0. **Children's pages** went live 2026-12-30, tested with invented children. Next: Ben and Bridget fill in birthdays and sizes, and say what's missing.
 1. **"Hey Siri, home job"** went live 2026-12-30, tried with made-up sentences only. Next: Ben builds the shortcut from "Set up Siri" and tests it on the iPhone, locked and unlocked. Once it works, he can share it with Bridget, who makes their own key. Watch for a bare weekday being read as the one just gone (seen once in 8 tries; Siri does say "This day has already passed"). Afterwards: "Hey Siri, what's on".
 2. **Meals** went live 2026-12-30. Reading was tried on one made-up screenshot, `tests/recipe-screenshot.txt` (send it to `recipe` as `{"images":["..."]}` with the `x-copy-token` header; the database can fetch it from GitHub with `net.http_get`). Next: try real screenshots on both iPhones. Ideas: recipes from a link, dinners on the calendar.
