@@ -10,6 +10,10 @@ const measure=a=>{const m=a.trim().match(/^(\d+(?:\.\d+)?)?\s*(?:(\d+)\/([1-9]\d
  if(m[1]&&m[2]&&!/^\d+\s+\d/.test(a.trim()))return null;const n=+(m[1]||0)+(m[2]?m[2]/m[3]:0)+(PARTS[m[4]]||0),big=/^(kg|l)$/i.test(m[5]);return big?{n:n*1000,unit:/l/i.test(m[5])?'ml':'g'}:{n,unit:m[5]}};
 const addUp=(a,b)=>{if(!a||!b)return a||b||'';const x=measure(a),y=measure(b),one=u=>u.toLowerCase().replace(/s$/,'');if(!x||!y||one(x.unit)!==one(y.unit))return(a+' + '+b).slice(0,40);
  let n=x.n+y.n,u=x.unit.length>y.unit.length?x.unit:y.unit;if(/^(?:g|ml)$/i.test(u)&&n>=1000){n/=1000;u=/l/i.test(u)?'L':'kg'}return Math.round(n*100)/100+(/^(?:g|kg|ml|l)?$/i.test(u)?'':' ')+u};
+/* Every word typed has to start a word in the recipe's name or its ingredients, so "chick pie" finds a chicken pie. Best matches, on the name, go first. */
+const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g,'').split(/[^a-z0-9]+/).filter(Boolean);
+function search(recipes,text){const ask=plain(text),hit=t=>{const have=plain(t);return ask.every(w=>have.some(h=>h.startsWith(w)||h.startsWith(same(w))))},named=recipes.filter(r=>hit(r.name));
+ return ask.length?[...named,...recipes.filter(r=>!named.includes(r)&&hit([r.name,...r.ingredients.map(i=>i.name)].join(' ')))]:recipes}
 /* Everything a few recipes need, each thing once. Things probably in the cupboard go last. */
 function needs(recipes){const out=[];for(const r of recipes)for(const i of r.ingredients){const was=out.find(o=>same(o.name)===same(i.name));if(was){was.amount=addUp(was.amount,i.amount);was.staple&&=i.staple;if(!was.from.includes(r.name))was.from.push(r.name)}else out.push({...i,from:[r.name]})}
  return[...out.filter(i=>!i.staple),...out.filter(i=>i.staple)]}

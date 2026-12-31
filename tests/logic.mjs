@@ -59,11 +59,13 @@ const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, tit
 const m = summary({ txs: [tx('2026-12-02', -100, 2), tx('2026-12-03', 20, 2), tx('2026-11-05', 500), tx('2026-12-04', -30)], cats, accounts: [{ id: 9, current_balance: 1000 }], asof: '2026-12-29' }), g = m.out.find(c => c.name === 'Groceries');
 assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund comes off the spending'); assert.equal(m.in.m.at(-2), 500); assert.equal(m.out.find(c => c.name === 'Not sorted yet').m.at(-1), 30); assert.equal(m.cash.at(-2).v, 1110);
 /* recipes */
-{ const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,SHOPS,SECTIONS}')();
+{ const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,search,SHOPS,SECTIONS}')();
   assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1'], ['1kg', '500g'], ['600ml', '400ml']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1', '1.5kg', '1L']);
   const l = [{ name: 'Mince', amount: '500g', shop: 'Aldi', section: 'Dairy', staple: false }, { name: 'Salt', amount: '', shop: '', section: '', staple: true }];
   assert.deepEqual(m.fromLines(m.toLines(l), l), l, 'changing nothing changes nothing'); assert.deepEqual(m.fromLines('- 2 onions\n\nEggs, 6\neggs').map(i => i.name + '|' + i.amount), ['Onions|2', 'Eggs|6']);
   const n = m.needs([{ name: 'A', ingredients: l }, { name: 'B', ingredients: [{ ...l[0], amount: '250g' }, { name: 'Rice', amount: '1 cup' }] }]); assert.deepEqual(n.map(i => [i.name, i.amount, i.from.length]), [['Mince', '750g', 2], ['Rice', '1 cup', 1], ['Salt', '', 1]]);
+  const book = [['Lentil soup', 'Carrots', 'Chicken stock'], ['Chicken and leek pie', 'Leeks'], ['Crème brûlée', 'Eggs']].map(([name, ...i]) => ({ name, ingredients: i.map(name => ({ name })) })), look = t => m.search(book, t).map(r => r.name[0] + r.name.at(-1));
+  assert.deepEqual(['chicken', 'pie chick', 'carrot', 'tomatoes', 'creme', ' ', 'arrot', 'egg'].map(look), [['Ce', 'Lp'], ['Ce'], ['Lp'], [], ['Ce'], ['Lp', 'Ce', 'Ce'], [], ['Ce']]);
   assert.deepEqual([[...rec.SHOPS].sort(), rec.SECTIONS], [[...m.SHOPS].sort(), m.SECTIONS], 'the same lists as shops.js') }
 const dish = rec.clean({ name: ' Tacos ', ingredients: [{ name: 'mince, lean', amount: '500g', shop: 'Nowhere', section: 'x', staple: 'yes' }, { name: 'Mince lean' }, { name: '' }], method: ['Fry.', ''] });
 assert.deepEqual(dish, { name: 'Tacos', serves: '', ingredients: [{ name: 'Mince lean', amount: '500g', shop: '', section: '', staple: false }], method: 'Fry.', note: '' }); assert.equal(rec.clean(null).ingredients.length, 0);
