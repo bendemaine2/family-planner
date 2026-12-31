@@ -105,6 +105,11 @@ assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversatio
   assert(u(['2026-12-05', '2026-12-12', '2026-12-26']) && !u(['2026-12-12', '2026-12-26']) && !u(['2026-12-24', '2026-12-26', '2026-12-28']), 'three times, over two weeks');
   assert(!u(['2026-10-01', '2026-10-08', '2026-10-15']) && u(['2026-08-20', '2026-09-25', '2026-11-01']), 'weekly things drop off sooner than monthly ones');
   assert(!u(['2026-12-05', '2026-12-12', '2026-12-26'], { notUsual: true }) && u([], { usual: true }) && !isUsual({}, T), 'what a person says wins') }
+/* kids.js: Mother's Day and Father's Day, in the UK and Australia */
+{ const { otherDays, easter } = new Function(js_('words.js') + js_('kids.js') + ';return{otherDays,easter}')(), on = t => Object.fromEntries(otherDays(t).map(x => [x.name.replace('’s Day', ''), x.next]));
+  assert.deepEqual([2024, 2025, 2026, 2027, 2038].map(easter), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']);
+  assert.deepEqual(on('2025-01-01'), { 'UK Mother': '2025-03-30', 'Australian Mother': '2025-05-11', 'UK Father': '2025-06-15', 'Australian Father': '2025-09-07' });
+  assert.equal(on('2026-03-15')['UK Mother'], '2026-03-15', 'still there on the day'); assert.equal(on('2026-03-16')['UK Mother'], '2027-03-07', 'then on to next year'); assert.equal(otherDays('2026-06-22')[0].name, 'Australian Father’s Day', 'soonest first') }
 /* kids.js: the birthdays list */
 { const { people, bornOn } = new Function(js_('words.js') + js_('kids.js') + ';return{people,bornOn}')();
   assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);

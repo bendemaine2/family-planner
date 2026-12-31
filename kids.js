@@ -18,3 +18,9 @@ const people=(kids,others,t)=>[...kids.map(c=>({id:c.id,kid:true,mine:!!c.only_f
 const ideaList=s=>s.split('\n').map(x=>x.trim()).filter(Boolean);
 /* a day and month with the year left out is kept under 2000, which has a 29 February. Empty if there's no such day. */
 function bornOn(d,m,y){if(!d&&!m)return null;const x=new Date(+y||2000,m-1,+d);return d&&m&&x.getMonth()===m-1&&x.getDate()===+d?key(x):''}
+
+/* Other events on the Birthdays page. They move each year, so the date is worked out, never saved. */
+const sunday=(y,m,n)=>{const d=new Date(y,m,1);return key(new Date(y,m,1+(7-d.getDay())%7+7*(n-1)))}; /* the nth Sunday of a month, January being 0 */
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,n=h+l-7*Math.floor((a+11*h+22*l)/451)+114;return key(new Date(y,Math.floor(n/31)-1,n%31+1))}
+const OTHER=[['UK Mother’s Day',y=>plus(easter(y),-21)],['Australian Mother’s Day',y=>sunday(y,4,2)],['UK Father’s Day',y=>sunday(y,5,3)],['Australian Father’s Day',y=>sunday(y,8,1)]];
+const otherDays=t=>OTHER.map(([name,f])=>{const y=day(t).getFullYear(),k=f(y);return{name,next:k<t?f(y+1):k}}).sort((a,b)=>a.next<b.next?-1:1);
