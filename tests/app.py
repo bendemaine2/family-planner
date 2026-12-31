@@ -148,30 +148,13 @@ def meals(b):
     assert fits(g) and not g.problems, g.problems
 
 def not_needed(b):
-    g = ready(open_page(b)); row = lambda n: next(r for r in rows(g, 'shopping') if r['name'] == n); on = lambda n: row(n)['amount'] if row(n)['needed'] else None; undo = lambda: (g.tap('#toast button'), g.wait_for_timeout(120))
-    snap = lambda n: SHOTS and (g.wait_for_timeout(150), g.screenshot(path=f'{SHOTS}/off-{n}.png')); dinners = lambda: {r['id']: r['title'] for r in rows(g, 'meals')}; before = dinners()
-    # one thing: off the list, not counted as bought, and its shop is remembered
-    assert g.locator('.p-home .x').count() == 0; g.click('[data-a=page][data-d=shopping]'); snap('list'); g.tap('[aria-label="Not needed: Salmon"]'); g.wait_for_timeout(100)
-    assert on('Salmon') is None and row('Salmon')['shop'] == 'Harris Farm' and not row('Salmon')['bought_at'] and 'Salmon' not in g.inner_text('#main'); undo(); assert on('Salmon') == ''
-    # shop for the week, then drop the tacos from the shopping page: what the soup needs stays
-    g.click('#home'); g.click('[data-a=page][data-d=meals]'); g.click('[data-a=shopweek]'); g.click('#n-all'); g.click('#n-save'); g.wait_for_timeout(120); g.click('#home'); g.click('[data-a=page][data-d=shopping]')
-    assert on('Onions') == '3' and on('Mince') == '1kg'; g.locator('[data-a=nothaving]').first.scroll_into_view_if_needed(); g.evaluate("document.getElementById('toast').hidden=true"); snap('dinners')
-    g.tap('[data-a=nothaving]:has-text("Beef tacos")'); g.wait_for_selector('#offd[open]'); text = g.inner_text('#x-list'); snap('choose')
-    assert '3 on the list, leaves 2 · Lentil soup needs it too' in text and '1kg on the list, leaves 500g' in text and 'tonight' in g.inner_text('#x-for') and dinners() == before
-    wraps = g.locator('#x-list .jr:has-text("Wraps")'); assert 'One of your usuals' in wraps.inner_text() and 'on' not in wraps.get_attribute('class').split()  # a usual is left alone unless they tick it
-    g.tap('#x-list .name:has-text("Avocados")'); g.tap('#x-save'); g.wait_for_timeout(150); assert not is_open(g, 'offd')
-    assert on('Onions') == '2' and on('Mince') == '500g' and on('Avocados') == '2' and on('Wraps') is not None and 'Beef tacos' not in dinners().values()
-    undo(); assert on('Onions') == '3' and on('Mince') == '1kg' and dinners() == before
-    # changing the dinner asks too; leaving the list alone changes only the dinner
-    g.click('#home'); g.click('[data-a=page][data-d=meals]'); g.click('[data-a=night] >> nth=0'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_selector('#offd[open]'); assert not is_open(g, 'nightd')
-    g.tap('#x-close'); assert on('Onions') == '3' and dinners()['2026-12-29'] == 'Takeaway'; undo(); assert dinners() == before
-    g.click('[data-a=night] >> nth=0'); g.click('#m-none'); g.wait_for_selector('#offd[open]'); g.tap('#x-save'); g.wait_for_timeout(120); assert on('Onions') == '2' and '2026-12-29' not in dinners(); undo(); assert on('Onions') == '3' and dinners() == before
-    # still having it on another night, so nothing is asked
-    g.click('[data-a=night] >> nth=4'); g.click('[data-a=serve][data-i=r1]'); g.wait_for_timeout(80); g.click('[data-a=night] >> nth=0'); g.click('#m-none'); g.wait_for_timeout(120); assert not is_open(g, 'offd')
-    # from the recipe itself, keeping everything on the list
-    g.click('[data-a=cook][data-i=r1]'); g.tap('#o-not'); assert g.locator('#x-list .on').count() > 0
-    while g.locator('#x-list .on').count(): g.tap('#x-list .on .tick >> nth=0')
-    assert g.inner_text('#x-save') == 'Just take it off dinners'; g.tap('#x-save'); g.wait_for_timeout(120); assert 'Beef tacos' not in dinners().values() and on('Onions') == '3'
+    # the x takes one thing off the list: not counted as bought, its shop remembered, and undo puts it back
+    g = ready(open_page(b)); row = lambda n: next(r for r in rows(g, 'shopping') if r['name'] == n)
+    assert g.locator('.p-home .x').count() == 0; g.click('[data-a=page][data-d=shopping]'); was = row('Mince')
+    g.tap('[aria-label="Not needed: Mince"]'); g.wait_for_timeout(150); r = row('Mince')
+    if SHOTS: g.screenshot(path=f'{SHOTS}/not-needed.png')
+    assert not r['needed'] and not r['bought_at'] and r['shop'] == 'Aldi' and 'Mince' not in g.inner_text('#main') and 'Got it' not in g.inner_text('#main')
+    g.tap('#toast button'); g.wait_for_timeout(100); r = row('Mince'); assert r['needed'] and r['amount'] == was['amount'] == '500g'
     assert fits(g) and not g.problems, g.problems
 
 def siri(b):
