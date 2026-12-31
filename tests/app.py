@@ -136,8 +136,12 @@ def meals(b):
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
     # a dinner for a day, from the list, typed, and from the recipe itself
     g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
-    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
-    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#o-close')
+    # picking a recipe asks what it needs straight away. "Not now" keeps the dinner
+    assert is_open(g, 'needd') and g.inner_text('#n-for') == 'Salmon and greens is on for tomorrow. Tick what to add to the shopping list.' and g.is_disabled('#n-save'); g.click('#n-list .name:has-text("Broccoli")'); snap('picked'); g.click('#n-save'); g.wait_for_timeout(100)
+    assert amount('Broccoli') == ('1 head', "Panetta's") and not is_open(g, 'needd')
+    g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'needd')  # the same one again doesn't ask twice
+    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80); assert not is_open(g, 'needd')
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); assert is_open(g, 'needd') and not is_open(g, 'cookd'); g.click('#n-close'); assert 'Lentil soup' in g.inner_text('#toast')
     assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
     g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#o-close')
     # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
