@@ -106,7 +106,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - **Turning an event into a job** with a tick box went live 2027-01-01.
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
-- **Gift ideas on Bridget's profile** (birthday, Valentine's Day, anniversary): built, waiting for Ben's yes. No database change, just `main`.
+- **Gift ideas on Bridget's profile** (birthday, Valentine's Day, anniversary) went live 2027-01-01.
 - **Bridget's profile, for Ben only** went live 2026-12-31. Next: Ben fills it in and says what's missing.
 - **Usuals that learn** went live 2027-01-01. Nothing learnt can show until about two weeks of ticking off, so check around mid-January. Possible next: put the ones probably running low first.
 - **The × on shopping items** went live 2026-12-31. Taking off a whole dinner's ingredients was tried too, and Ben said not to worry about it, so don't build it again unless he asks.
