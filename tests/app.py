@@ -108,6 +108,7 @@ def shops(b):
     g = ready(open_page(b)); g.evaluate("self.__fn=()=>{throw 1};0"); add(g, 'wet wipes, nappy cream, sun lotion and vitamins'); g.wait_for_timeout(150)
     assert all(shop(n) == ('Chemist Warehouse', False) for n in ['Wet wipes', 'Nappy cream', 'Sun lotion', 'Vitamins']); g.click('[data-a=page][data-d=shopping]')
     assert 'Chemist Warehouse' in g.inner_text('.lists') and fits(g) and not g.problems, g.problems
+    assert g.evaluate("(()=>{const t=document.querySelector('#toast'),b=t.lastChild.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(t.lastChild);return r.getBoundingClientRect().right<=b.right&&b.right<=t.getBoundingClientRect().right})()"), 'Undo is cut off'
     if SHOTS: g.locator('.lists h3 >> text=Chemist Warehouse').scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/chemist.png')
     g.tap('[data-a=thing] >> text=Milk'); g.wait_for_selector('#shd[open]'); g.select_option('#s-shop', 'Chemist Warehouse')
 
