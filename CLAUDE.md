@@ -101,7 +101,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-- **Private jobs and events, and no menu at the top**: built 2027-01-01, waiting for Ben's yes. To go live: apply `015_just_for_me.sql` first, then `main`. Possible next: let the reader and Siri hear "just for me", and give the wall iPad its own sign-in so it shows only shared things.
+- **Private jobs and events, and no menu at the top**: went live 2027-01-01. Possible next: let the reader and Siri hear "just for me", and give the wall iPad its own sign-in so it shows only shared things.
 - **Chemist Warehouse** as a shop went live 2027-01-01.
 - **Turning an event into a job** with a tick box went live 2027-01-01.
 - **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
