@@ -110,6 +110,11 @@ assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversatio
   assert.deepEqual([2024, 2025, 2026, 2027, 2038].map(easter), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']);
   assert.deepEqual(on('2025-01-01'), { 'UK Mother': '2025-03-30', 'Australian Mother': '2025-05-11', 'UK Father': '2025-06-15', 'Australian Father': '2025-09-07' });
   assert.equal(on('2026-03-15')['UK Mother'], '2026-03-15', 'still there on the day'); assert.equal(on('2026-03-16')['UK Mother'], '2027-03-07', 'then on to next year'); assert.equal(otherDays('2026-06-22')[0].name, 'Australian Father’s Day', 'soonest first') }
+/* kids.js: events they've added */
+{ const { occasions } = new Function(js_('words.js') + js_('kids.js') + ';return{occasions}')(), r = (id, name, on_date, yearly = false, ideas = '', only_for = null) => ({ id, name, on_date, yearly, ideas, only_for });
+  const l = occasions([r('a', 'Wedding', '2027-04-18', false, 'Vase'), r('a:Ben', '', null, false, 'Trip', 'Ben'), r('b', 'Gone', '2026-12-28'), r('c', 'Anniversary', '2019-12-28', true), r('d', 'Today', T), r('e', 'Someday', null), r('uk-fathers', '', null, false, 'Socks')], 'Ben', T), one = id => l.find(x => x.id === id);
+  assert.deepEqual(l.map(x => x.id), ['d', 'uk-mothers', 'a', 'au-mothers', 'uk-fathers', 'au-fathers', 'c', 'e']); assert.deepEqual([one('a').ideas, one('a').secret, one('uk-fathers').ideas, one('c').next], ['Vase', 'Trip', 'Socks', '2027-12-28']);
+  assert.equal(occasions([r('a:Ben', '', null, false, 'Trip', 'Ben')], 'Ben', T).length, 4, 'secret ideas alone never make an event') }
 /* kids.js: the birthdays list */
 { const { people, bornOn } = new Function(js_('words.js') + js_('kids.js') + ';return{people,bornOn}')();
   assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);

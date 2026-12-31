@@ -154,7 +154,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .fl{margin-bottom:10px}.fl button{width:100%;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:1px}.fl b{font-weight:500;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}.kidnew{margin:8px 0 0}.own{margin-top:22px}
 
 /* birthdays */
-.gifts{margin:2px 0 0;padding-left:20px;font-weight:400}.gifts li{overflow-wrap:anywhere}.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:12px}#b-bad{margin:0;color:var(--warn)}#b-bad:empty{display:none}.fl .none{color:var(--soft)}#birthd label small,#factd label small{font-weight:400;color:var(--soft)}
+.gifts{margin:2px 0 0;padding-left:20px;font-weight:400}.gifts li{overflow-wrap:anywhere}.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:12px}#b-bad{margin:0;color:var(--warn)}#b-bad:empty{display:none}.fl .none{color:var(--soft)}.addocc{margin-top:14px}#v-bad{margin:0;color:var(--warn)}#v-bad:empty{display:none}#occd label small,#birthd label small,#factd label small{font-weight:400;color:var(--soft)}
 
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
@@ -217,6 +217,10 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div class="w dob"><label>Day<input id="b-day" type="number" min="1" max="31" inputmode="numeric"></label><label>Month<select id="b-month"></select></label><label>Year<input id="b-year" type="number" min="1900" inputmode="numeric" placeholder="If known"></label></div>
 <label class="w">Present ideas<small>One on each line</small><textarea id="b-ideas" rows="4" maxlength="600"></textarea></label><p class="w sub" id="b-hid" style="margin:0">If this is Ben or Bridget, they won’t see it when they’re signed in as themselves.</p><p class="w" id="b-bad" role="alert"></p>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="b-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="b-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
+<dialog id="occd" aria-labelledby="v-h"><h2 id="v-h"></h2><form id="vf" method="dialog"><label class="w" id="v-what">What is it?<input id="v-name" maxlength="80" autocomplete="off" placeholder="A wedding, a christening"></label>
+<label class="w" id="v-when">Date<input id="v-date" type="date"></label><label class="w ck" id="v-yl"><input id="v-year" type="checkbox">Every year</label>
+<label class="w">Present ideas<small>One on each line. You both see these.</small><textarea id="v-ideas" rows="3" maxlength="2000"></textarea></label><label class="w" id="v-sl">Secret present ideas<small>Only you can see these.</small><textarea id="v-secret" rows="3" maxlength="2000"></textarea></label><p class="w" id="v-bad" role="alert"></p>
+<div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="v-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="v-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>

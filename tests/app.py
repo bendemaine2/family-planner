@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'into_job', 'private')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -222,10 +222,10 @@ def profile(b):
     # Ben's page about Bridget is there whenever Ben is signed in, with nothing to pick, and never for Bridget (the database's side is in tests/kids-database.mjs)
     g = ready(open_page(b, before="self.__me='Bridget';")); assert 'Just for' not in g.inner_text('#main') and 'Only you' not in g.inner_text('#main')
     g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3  # not by its address either
-    g.click('#home'); g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); assert g.locator('button.bc').count() == 5 and 'Bridget' not in g.inner_text('.cards')
+    g.click('#home'); g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); assert g.locator('.cards >> nth=0').locator('.bc').count() == 5 and 'Bridget' not in g.inner_text('.cards')
     g = ready(open_page(b)); mine = lambda: g.locator('section[aria-label="Just for Ben"]'); row = lambda: next(r for r in rows(g, 'kids') if r['id'] == 'c9')
     assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
-    top = lambda n: g.locator(f'section[aria-label="{n}"]').bounding_box()['y']; assert top('Calendar') < top('Children') < top('Just for Ben') < top('Money')  # not in the way at the top of a phone
+    top = lambda n: g.evaluate('n=>document.querySelector(`section[aria-label="${n}"]`).getBoundingClientRect().y', n); assert top('Calendar') < top('Children') < top('Just for Ben') < top('Money')  # not in the way at the top of a phone
     if SHOTS: g.wait_for_timeout(200); mine().scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/profile-home.png')
     g.tap('[data-a=kid][data-i=c9]'); g.wait_for_timeout(60); body = g.inner_text('#main'); assert 'Blue tulips' in body and 'Birthday' in body and 'Nappies' not in body and fits(g)
     assert 'Bridget can see it' in g.inner_text('#read') and g.locator('[data-a=bday],[data-a=kidadd]').count() == 0  # nothing here quietly makes a shared event
@@ -270,6 +270,31 @@ def coming(b):
     g.evaluate(answers([item('event', 'Juno’s first swim', date='2027-03-01')])); add(g, 'first swim'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-important'); g.tap('#ed .main'); assert 'In Coming up' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(150); assert row('Juno’s first swim')['important']
     assert not g.problems, g.problems
 
+def events(b):
+    # other events on the Birthdays page: the worked-out days and their own, with ideas for both to see and secret ones
+    go = lambda g: (g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'), g.wait_for_timeout(60)); g = ready(open_page(b)); go(g)
+    card = lambda n: g.locator(f'[data-a=occ].bc:has-text("{n}")'); row = lambda i: next((r for r in rows(g, 'occasions') if r['id'] == i), None); names = lambda: g.locator('[data-a=occ].bc .bn').all_inner_texts()
+    assert names() == ['UK Mother’s Day', 'A friend’s wedding', 'Australian Mother’s Day', 'UK Father’s Day', 'Australian Father’s Day'] and 'Sun 7 Mar' in card('UK Mother').inner_text() and 'Flowers by post' in card('UK Mother').inner_text(), names()
+    # ideas for one of the days: its name and date can't be changed, and secret ones are kept in a row of their own
+    card('Australian Mother').tap(); assert not g.locator('#v-name').is_visible() and not g.locator('#v-date').is_visible() and not g.locator('#v-del').is_visible() and cursor(g) == ''
+    g.fill('#v-ideas', 'Brunch'); g.fill('#v-secret', 'A necklace\nSpa day'); g.tap('#vf .main'); g.wait_for_timeout(100); assert not is_open(g, 'occd')
+    assert (row('au-mothers')['ideas'], row('au-mothers')['only_for']) == ('Brunch', None) and (row('au-mothers:Ben')['ideas'], row('au-mothers:Ben')['only_for']) == ('A necklace\nSpa day', 'Ben')
+    text = card('Australian Mother').inner_text(); assert 'Brunch' in text and 'Only you can see' in text and 'A necklace' in text
+    if SHOTS: g.wait_for_timeout(7500); g.screenshot(path=f'{SHOTS}/events-phone.png', full_page=True)
+    card('Australian Mother').tap(); g.fill('#v-ideas', 'Brunch out'); g.tap('#vf .main'); g.wait_for_timeout(100); assert row('au-mothers')['ideas'] == 'Brunch out'; g.tap('#toast button'); g.wait_for_timeout(100); assert row('au-mothers')['ideas'] == 'Brunch' and row('au-mothers:Ben')
+    if SHOTS:
+        g.tap('.addocc button'); g.fill('#v-name', 'A cousin’s wedding'); g.fill('#v-date', '2027-10-09'); g.fill('#v-ideas', 'Vase\nGift voucher'); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(500); g.screenshot(path=f'{SHOTS}/event-form.png'); g.tap('#v-cancel')
+    # their own: a day that's gone is refused unless it's every year
+    g.tap('.addocc button'); g.fill('#v-name', 'Wedding anniversary'); g.fill('#v-date', '2020-03-01'); g.tap('#vf .main'); assert 'has gone' in g.inner_text('#v-bad') and is_open(g, 'occd')
+    g.check('#v-year'); g.tap('#vf .main'); g.wait_for_timeout(100); assert names()[0] == 'Wedding anniversary' and 'Mon 1 Mar' in card('Wedding anniversary').inner_text() and fits(g)
+    # change, delete and undo, taking the secret ideas along
+    card('A friend').tap(); g.fill('#v-secret', 'Weekend away'); g.tap('#vf .main'); g.wait_for_timeout(100); assert row('oc1')['ideas'] == 'Picnic basket' and row('oc1:Ben')['ideas'] == 'Weekend away'
+    card('A friend').tap(); g.tap('#v-del'); g.wait_for_timeout(100); assert not row('oc1') and not row('oc1:Ben') and card('A friend').count() == 0; g.tap('#toast button'); g.wait_for_timeout(100); assert row('oc1') and 'Weekend away' in card('A friend').inner_text()
+    # no date yet, and when the app can't tell who is signed in there's no secret box
+    g.tap('.addocc button'); g.fill('#v-name', 'Christening'); g.fill('#v-secret', '<b>Cup</b>'); g.tap('#vf .main'); g.wait_for_timeout(100); assert names()[-1] == 'Christening' and 'No date yet' in card('Christening').inner_text() and '<b>Cup</b>' in card('Christening').inner_text()
+    h = ready(open_page(b, fake=FAKE.replace("self.__me||'Ben'", 'null'))); go(h); h.tap('[data-a=occ].bc >> nth=0'); assert not h.locator('#v-secret').is_visible()
+    assert not g.problems and not h.problems, g.problems
+
 def into_job(b):
     # an event becomes a job with one tick, and can go back
     g = ready(open_page(b)); row = lambda i: next(r for r in rows(g, 'items') if r['id'] == i); tid = lambda t: next(r['id'] for r in rows(g, 'items') if r['title'] == t)
@@ -290,11 +315,9 @@ def into_job(b):
 def birthdays(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
     assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
-    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('button.bc').count() == 6 and fits(g)
+    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards >> nth=0').locator('.bc').count() == 6 and fits(g)
     order = [r['next'] for r in g.evaluate("(async()=>{const s=supabase.createClient();return people((await s.from('kids').select().range()).data,(await s.from('birthdays').select().range()).data,'2026-12-29')})()")]; assert order == sorted(order)
     assert 'Turning 7' in card('Robin').inner_text() and 'A book about whales' in card('Robin').inner_text() and 'Turning' not in card('Sam').inner_text() and 'Turning' in card('Nana').inner_text()
-    # other events, worked out for the year ahead
-    days = [x.split('\n')[-2:] for x in g.locator('div.bc').all_inner_texts()]; assert [' '.join(' '.join(x).split()) for x in days] == ['UK Mother’s Day Sun 7 Mar', 'Australian Mother’s Day Sun 9 May', 'UK Father’s Day Sun 20 Jun', 'Australian Father’s Day Sun 5 Sep'], days
     # a child's date and ideas live on the child, so they're never typed twice
     card('Robin').tap(); assert not g.locator('#b-name').is_visible() and not g.locator('#b-del').is_visible() and cursor(g) == ''; was = kid('c1')
     g.fill('#b-ideas', 'Roller skates\nA <b>kite</b>'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'A <b>kite</b>' in card('Robin').inner_text()
@@ -346,7 +369,7 @@ def private(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, into_job, private]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

@@ -1,7 +1,7 @@
 {
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=['Ben','Bridget','Both'],who=w=>P.includes(w)?w:'';
 const sb=supabase.createClient(CONFIG.url,CONFIG.key);
-let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],folks=[],own=[],kid='',plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',me='',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
+let items=[],shop=[],goals=[],recipes=[],meals=[],picked=new Set(),kids=[],folks=[],own=[],dates=[],kid='',plan='',live=false,ready=false,problem='',copy=null,fin=null,targets={},hide=false,july=false,page='home',mode='week',me='',at_shop='',today=key(new Date()),start=today,editing=null,occ=null,shown=null,timer;
 try{const s=JSON.parse(localStorage.getItem('ourweek')||'{}');mode=(s.mode||s.view)==='month'?'month':'week';hide=!!s.hide;july=!!s.july}catch{}
 const keep=()=>{try{localStorage.setItem('ourweek',JSON.stringify({mode,hide,july}))}catch{}};
 const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'Meals',money:'Money',coming:'Coming up',looking:'Looking forward',goals:'Goals',children:'Children',birthdays:'Birthdays'};
@@ -81,9 +81,10 @@ const folk=()=>people([...kids,...own],folks,today);
 const ddmm=k=>{const d=day(k);return d.getDate()+' '+M[d.getMonth()].slice(0,3)};
 const turning=p=>p.next?[p.turns?'Turning '+p.turns:'',D[day(p.next).getDay()].slice(0,3)+' '+ddmm(p.next),p.mine?'only you can see this':''].filter(Boolean).join(' · '):'No birthday yet';
 const ideasFor=p=>{const n=ideaList(p.ideas).length;return n?n+(n===1?' present idea':' present ideas'):'No present ideas yet'};
+const wish=s=>`<ul class="gifts">${ideaList(s).map(x=>`<li>${E(x)}</li>`).join('')}</ul>`;
 function birthdays(){const l=folk(),empty=`<p class="empty">${ready?'Add the people you buy presents for, and jot ideas down as you think of them.':'Opening…'}</p>`;
  if(page==='home'){const soon=l.filter(p=>p.next).slice(0,3);return tile('birthdays','Birthdays','',`<div class="body">${soon.length?`<ul class="count">${soon.map(p=>`<li><button data-a="birth" data-i="${E(p.id)}">${count(p.next)}<span>${E(p.name)}<small>${turning(p)}</small><small>${ideasFor(p)}</small></span></button></li>`).join('')}</ul>`:l.length?'<p class="empty">No dates yet.</p>':empty}${btn('page','birthdays',l.length>soon.length?`See all ${l.length}`:l.length?'All birthdays':'Add a birthday','more')}</div>`)}
- return tile('birthdays','Birthdays',btn('birth','','Add someone','pill main'),`<div class="body">${l.length?`<div class="cards">${l.map(p=>`<button class="bc" data-a="birth" data-i="${E(p.id)}">${count(p.next)}<span class="bt"><span class="bn">${E(p.name)}</span><span class="bd">${turning(p)}</span>${p.ideas.trim()?`<ul class="gifts">${ideaList(p.ideas).map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:'<span class="bd">No present ideas yet</span>'}</span></button>`).join('')}</div>`:empty}<h3 class="hd">Other events</h3><div class="cards">${otherDays(today).map(x=>`<div class="bc">${count(x.next)}<span class="bt"><span class="bn">${x.name}</span><span class="bd">${span({},x.next)}</span></span></div>`).join('')}</div></div>`)}
+ return tile('birthdays','Birthdays',btn('birth','','Add someone','pill main'),`<div class="body">${l.length?`<div class="cards">${l.map(p=>`<button class="bc" data-a="birth" data-i="${E(p.id)}">${count(p.next)}<span class="bt"><span class="bn">${E(p.name)}</span><span class="bd">${turning(p)}</span>${p.ideas.trim()?wish(p.ideas):'<span class="bd">No present ideas yet</span>'}</span></button>`).join('')}</div>`:empty}<h3 class="hd">Other events</h3><div class="cards">${occasions(dates,me,today).map(x=>`<button class="bc" data-a="occ" data-i="${E(x.id)}">${count(x.next)}<span class="bt"><span class="bn">${E(x.name)}</span><span class="bd">${x.next?span({},x.next)+(gap(today,x.next)>364?' '+x.next.slice(0,4):''):'No date yet'}</span>${x.ideas?wish(x.ideas):''}${x.secret?`<span class="bd">Only you can see</span>${wish(x.secret)}`:''}${x.ideas||x.secret?'':'<span class="bd">No present ideas yet</span>'}</span></button>`).join('')}</div><div class="row addocc">${btn('occ','','Add an event')}</div></div>`)}
 
 /* goals: money saved, times done, or a set of jobs finished */
 const prog=g=>{const[h,w]=g.kind==='jobs'?tally(g.id):[g.have,g.want];return{h,w,pct:w?Math.min(100,h/w*100):0,text:g.kind==='$'?`${$$(h)} of ${$$(w)}`:g.kind==='jobs'?`${h} of ${w} jobs`:`${h} of ${w}`}};
@@ -171,10 +172,10 @@ function addShop(list){const was=[],fresh=[],out=[];for(const t of list){const o
  const names=out.map(o=>`${o.name} (${place(o)})`).join(', ');return saveShop(out).then(ok=>ok&&{names,undo:async()=>{if(was.length)await saveShop(was);if(fresh.length)await dropShop(fresh)}})}
 /* read everything still open, plus jobs finished in the last 90 days */
 async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=await make().order('id').range(n,n+999);if(error)throw error;all.push(...data);if(data.length<1000)return all}}
-async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml,bd,w;
- try{[a,b,c,m,o,t,ch,rc,ml,bd,w]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts,only_for')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today)),every(()=>sb.from('birthdays').select('id,name,born,year_known,ideas')),sb.rpc('who_am_i')])}
+async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml,bd,w,oc;
+ try{[a,b,c,m,o,t,ch,rc,ml,bd,w,oc]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('money_targets').select('id,amount')),every(()=>sb.from('kids').select('id,name,also,born,facts,only_for')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today)),every(()=>sb.from('birthdays').select('id,name,born,year_known,ideas')),sb.rpc('who_am_i'),every(()=>sb.from('occasions').select('id,name,on_date,yearly,ideas,only_for'))])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);me=w.data||me;shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);folks=bd;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);me=w.data||me;shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);folks=bd;dates=oc;copy=c.data||null;fin=m.data||null;targets=Object.fromEntries(t.map(x=>[x.id,+x.amount]));linkGoals();ready=true;problem='';draw()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const byAge=(a,b)=>(a.born||'9')<(b.born||'9')?-1:(a.born||'9')>(b.born||'9')?1:a.name.localeCompare(b.name);
 const get=id=>items.find(i=>i.id===id);
@@ -206,6 +207,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='kidedit')return openKid(d?null:child());
  if(a==='kidadd')return openEd({title:'',kind:'job',date:'',kids:[child().id]});
  if(a==='bday'){const c=child();return openEd({title:c.name+'’s birthday',kind:'event',big:true,date:birthday(c.born,today).date})}
+ if(a==='occ')return openOcc(occasions(dates,me,today).find(x=>x.id===id));
  if(a==='birth')return openPerson(folk().find(p=>p.id===id));
  if(a==='fact')return openFact(+d);
  if(a==='newfact')return openFact(-1,{s:d,k:id||'',v:''});
@@ -275,6 +277,16 @@ $('bf').onsubmit=async e=>{e.preventDefault();const p=editing,y=$('b-year').valu
  if(p.kid){if(born&&!y)return bad('Please add the year, so their age is right.');const c=[...kids,...own].find(x=>x.id===p.id);if(!c)return $('birthd').close();const at=c.facts.findIndex(f=>isIdeas(c,f)),facts=c.facts.filter(f=>!isIdeas(c,f));if(ideas)facts.splice(at<0?facts.length:at,0,ideas===p.ideas.trim()&&at>=0?c.facts[at]:{...ideaFact(c),v:ideas,at:today});
   if(await saveKid({...c,born,facts},'Saved',()=>saveKid(c)))$('birthd').close();return}
  const old=folks.find(x=>x.id===p.id),n={id:old?.id||crypto.randomUUID(),name:$('b-name').value.trim(),born,year_known:!!y,ideas};if(!n.name)return;if(await savePerson(n,old?'Saved':'Added '+n.name,()=>old?savePerson(old):dropPerson(n)))$('birthd').close()};
+/* other events: rows to save and ids to take out, in one go, so undo is the same thing backwards */
+async function saveOcc(rows,gone,msg,back){dates=[...dates.filter(r=>!gone.includes(r.id)&&!rows.some(n=>n.id===r.id)),...rows];draw();busy++;let bad=rows.length&&(await sb.from('occasions').upsert(rows)).error;if(!bad&&gone.length)bad=(await sb.from('occasions').delete().in('id',gone)).error;busy--;if(bad){toast('That didn’t save. Please try again.');load();return false}if(msg)toast(msg,back);return true}
+const undoOcc=ids=>{const was=dates.filter(r=>ids.includes(r.id)),fresh=ids.filter(id=>!was.some(r=>r.id===id));return()=>saveOcc(was,fresh)};
+function openOcc(x){editing=x||{};const own_=!x||x.own;$('v-h').textContent=x?x.name:'Add an event';$('v-what').hidden=$('v-when').hidden=$('v-yl').hidden=!own_;$('v-name').required=own_;$('v-name').value=x?.name||'';$('v-date').value=x?.date||'';$('v-year').checked=!!x?.yearly;$('v-ideas').value=x?.ideas||'';$('v-secret').value=x?.secret||'';$('v-sl').hidden=!me;$('v-bad').textContent='';$('v-del').hidden=!x?.own;pop('occd')}
+$('v-cancel').onclick=()=>$('occd').close();$('v-del').onclick=()=>{const x=editing,ids=[x.id,...(me?[mineId(x.id,me)]:[])],back=undoOcc(ids);$('occd').close();saveOcc([],ids,'Deleted “'+x.name+'”',back)};
+$('vf').onsubmit=async e=>{e.preventDefault();const x=editing,own_=!x.id||x.own,id=x.id||crypto.randomUUID(),name=own_?$('v-name').value.trim():'',on_date=own_&&$('v-date').value||null,yearly=own_&&!!on_date&&$('v-year').checked,ideas=$('v-ideas').value.trim(),secret=$('v-secret').value.trim(),rows=[];if(own_&&!name)return;
+ if(on_date&&!yearly&&on_date<today){$('v-bad').textContent='That day has gone. Change the date, or tick “Every year”.';return}
+ /* only what changed is sent, so a screen that's behind can't put old ideas back */
+ if(!x.id||ideas!==x.ideas||own_&&(name!==x.name||(on_date||'')!==x.date||yearly!==x.yearly))rows.push({id,name,on_date,yearly,ideas,only_for:null});if(me&&secret!==(x.secret||''))rows.push({id:mineId(id,me),name:'',on_date:null,yearly:false,ideas:secret,only_for:me});
+ if(!rows.length)return $('occd').close();const back=undoOcc(rows.map(r=>r.id));if(await saveOcc(rows,[],x.id?'Saved':'Added “'+name+'”',back))$('occd').close()};
 $('d-close').onclick=()=>$('dayd').close();$('dayd').onclose=()=>{shown=null};$('d-add').onclick=()=>openEd({title:'',kind:'job',date:shown});
 $('e-job').onchange=$('e-big').onchange=$('e-important').onchange=$('e-only').onchange=kindOf;$('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();remove(editing)};
@@ -392,8 +404,8 @@ setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;
 let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;route(location.hash.slice(1));show(true);hint();draw();load();
- channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals','birthdays'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];me='';plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+ channel=sb.channel('week');for(const table of['items','shopping','goals','money_targets','kids','recipes','meals','birthdays','occasions'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];dates=[];me='';plan='';copy=null;fin=null;targets={};ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
