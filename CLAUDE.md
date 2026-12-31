@@ -104,7 +104,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - **Private jobs and events, and no menu at the top**: went live 2027-01-01. Possible next: let the reader and Siri hear "just for me", and give the wall iPad its own sign-in so it shows only shared things.
 - **Chemist Warehouse** as a shop went live 2027-01-01.
 - **Turning an event into a job** with a tick box went live 2027-01-01.
-- **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. "Other events" (Mother's and Father's Days) is built, waiting for Ben's yes; it only needs `main`. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
+- **Birthdays** went live 2026-12-31, with Ben and Bridget's own entries hidden from them, as Ben chose. Next: they add people and ideas. "Other events" (Mother's and Father's Days) went live 2027-01-01. Possible next: birthdays on the calendar, and adding a present idea from the bar or Siri.
 - **Coming up and Looking forward split** went live 2026-12-30. It took out the automatic "On the way" and "To think about" lists. Possible next: let the reader and Siri hear "this is important".
 - **Bridget's profile, for Ben only** went live 2026-12-31, empty. Present ideas are left to the birthdays section. Next: Ben fills it in and says what's missing.
 - **Usuals that learn** went live 2027-01-01. Nothing learnt can show until about two weeks of ticking off, so check around mid-January. Possible next: put the ones probably running low first.
