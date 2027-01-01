@@ -14,7 +14,9 @@ export function firstMonth(asof) {
 /* Budgets that roll over, and the first day of the first week they did. Nothing from before that day counts. */
 export const ROLLS = { 'Eating Out': '2026-12-28' };
 const firstRoll = Object.values(ROLLS).sort()[0];
-export const payFrom = asof => [firstMonth(asof) + '-01', firstRoll].sort()[0];      // payments needed
+/* the first day of this year, last year and the year before, for a year that starts in January (or July) */
+const yearStarts = (asof, mo) => { const y = +asof.slice(0, 4) - (asof.slice(5, 7) < mo); return [0, 1, 2].map(n => `${y - n}-${mo}-01`) };
+export const payFrom = asof => [yearStarts(asof, '07')[2], yearStarts(asof, '01')[2], firstRoll].sort()[0]; // payments needed
 export const planFrom = asof => [plusDays(asof, -366), firstRoll].sort()[0];          // budgets needed: a yearly one may have started a year ago
 
 const GROUP = { 'Fixed': 'Fixed', 'Controllable Essentials': 'Essentials', 'Discretionary': 'Discretionary' };
@@ -94,14 +96,34 @@ export function bills(spend, asof) {
   return out.sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 12);
 }
 
+/* All spending so far this year, and by the same date in the two years before. null where the records don't reach back that far. */
+export function soFar(spend, asof, first) {
+  const of = mo => yearStarts(asof, mo).map((a, n) => { if (n && plusDays(a, 14) < first) return null; const over = a.slice(5) > asof.slice(5), b = +a.slice(0, 4) + over + asof.slice(4); return Math.round(spend.reduce((s, t) => t.date >= a && t.date <= b ? s + t.out : s, 0)) });
+  return { jan: of('01'), jul: of('07') };
+}
+
+/* The balance at the end of each day for the last twelve months and this one, walked back from today's, and which days pay came in.
+   Money moved between their own accounts can leave one a day or two before it reaches the other, so both halves are left out. */
+export function daily({ txs, mine, today, asof, pays }) {
+  const ids = new Set(mine.map(a => a.id)), change = new Map(), from = plusMonths(asof.slice(0, 7), -12) + '-01', gone = new Set();
+  const own = txs.filter(t => ids.has(t.transaction_account?.id)), amt = t => t.amount_in_base_currency ?? t.amount, moved = own.filter(t => t.moved);
+  for (const a of moved.filter(t => amt(t) > 0)) { const b = moved.find(t => !gone.has(t) && amt(t) < 0 && Math.abs(amt(t) + amt(a)) < .005 && t.transaction_account.id !== a.transaction_account.id && Math.abs(utc(t.date) - utc(a.date)) <= 5 * 864e5); if (b) { gone.add(a); gone.add(b) } }
+  for (const t of own) if (!gone.has(t)) change.set(t.date, (change.get(t.date) || 0) + amt(t));
+  const v = []; for (let k = asof, b = today; k >= from; k = plusDays(k, -1)) { v.unshift(Math.round(b)); b -= change.get(k) || 0 }
+  return { from, v, pay: [...new Set(pays)].filter(k => k >= from).sort().map(k => (utc(k) - utc(from)) / 864e5) };
+}
+const PAY = 1000; // smaller amounts coming in aren't a pay day
+
 export function summary({ txs, cats, accounts, asof, events = [], spreads = [] }) {
   const sort = sorter(cats), start = firstMonth(asof), now = asof.slice(0, 7), months = [];
   for (let m = start; m <= now; m = plusMonths(m, 1)) months.push(m);
   const n = months.length, at = new Map(months.map((m, i) => [m, i])), blank = () => ({ m: Array(n).fill(0), p: 0 });
-  const lastYear = plusMonths(now, -12), dom = +asof.slice(8), out = new Map(), inn = blank(), fixed = [], spend = [];
+  const lastYear = plusMonths(now, -12), dom = +asof.slice(8), out = new Map(), inn = blank(), fixed = [], spend = [], pays = [], moved = new Set();
   for (const t of txs) {
     if (t.date > asof) continue; const i = at.get(t.date.slice(0, 7));
     const c = t.category ? sort.get(t.category.id) : null, amount = t.amount_in_base_currency ?? t.amount;
+    if (t.is_transfer || c?.kind === 'skip') moved.add(t);
+    if (c?.kind === 'in' && amount >= PAY) pays.push(t.date);
     if (t.is_transfer || c?.kind === 'skip' || c?.kind === 'other') continue;
     const early = t.date.slice(0, 7) === lastYear && +t.date.slice(8) <= dom;
     if (c?.kind === 'in' || !c && amount > 0) { if (i === undefined) continue; inn.m[i] += amount; if (early) inn.p += amount; continue }
@@ -117,7 +139,8 @@ export function summary({ txs, cats, accounts, asof, events = [], spreads = [] }
   const after = new Map(); for (const t of txs) if (ids.has(t.transaction_account?.id)) { const m = t.date.slice(0, 7); after.set(m, (after.get(m) || 0) + (t.amount_in_base_currency ?? t.amount)) }
   const cash = [{ k: now, v: today }];
   for (let i = 0, m = now, v = today; i < 12; i++) { v -= after.get(m) || 0; m = plusMonths(m, -1); cash.unshift({ k: m, v }) }
+  const days = daily({ txs: txs.map(t => ({ ...t, moved: moved.has(t) })), mine, today, asof, pays }), first = txs.reduce((a, t) => t.date < a ? t.date : a, asof);
   const r = Math.round, tidyRow = o => ({ ...o, m: o.m.map(r), p: r(o.p) });
-  return { asof, months, cash: cash.map(c => ({ ...c, v: r(c.v) })), in: tidyRow(inn), bills: bills(fixed, asof), track: track({ spend: shareOut(spend, spreads), events, sort, asof }),
+  return { asof, months, cash: cash.map(c => ({ ...c, v: r(c.v) })), days, sofar: soFar(spend, asof, first), in: tidyRow(inn), bills: bills(fixed, asof), track: track({ spend: shareOut(spend, spreads), events, sort, asof }),
     out: [...out.values()].map(tidyRow).filter(o => o.m.some(Boolean)).sort((a, b) => a.name.localeCompare(b.name)) };
 }

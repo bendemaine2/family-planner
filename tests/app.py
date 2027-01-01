@@ -382,6 +382,13 @@ def private(b):
 def spending(b):
     g = ready(open_page(b)); tile = g.inner_text('section[aria-label="Money"]'); assert '2 running ahead' in tile and 'last year' not in tile, tile
     g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
+    m = g.inner_text('.money'); assert m.index('In the bank') < m.index('The last high point was') < m.index('$125,700 spent since 1 January') < m.index('budgets are running ahead') and m.count('In the bank') == 1, m[:900]
+    assert '$2,720 less than last year and $6,400 more than the year before' in ' '.join(g.inner_text('.sofar').split()) and g.locator('.sofar li').count() == 3, g.inner_text('.sofar')
+    dots = g.locator('.plot .top').count(); assert dots in (12, 13) and g.locator('.bank details li').count() == dots and 'than' in g.inner_text('.high')
+    box = g.locator('.plot .top').nth(5).bounding_box(); g.mouse.move(box['x'] + 5, box['y'] + 5); assert 'high point' in g.inner_text('.bank .tip') and 'than' in g.inner_text('.bank .tip'), g.inner_text('.bank .tip'); g.mouse.move(5, 5)
+    assert g.evaluate("(()=>{const b=document.querySelector('.bank svg').getBoundingClientRect(),t=[...document.querySelectorAll('.bank svg text')].map(e=>e.getBoundingClientRect());return t.every(r=>r.left>=b.left-1&&r.right<=b.right+1)&&t.every((r,i)=>t.every((q,j)=>i>=j||r.right<=q.left||q.right<=r.left||r.bottom<=q.top+4||q.bottom<=r.top+4))})()")
+    if SHOTS: g.screenshot(path=f'{SHOTS}/money-top.png', full_page=True)
+    g.tap('[data-a=july][data-d="1"]'); g.wait_for_timeout(60); assert '$61,200 spent since 1 July' in g.inner_text('.sofar'); g.tap('[data-a=july][data-d=""]'); g.wait_for_timeout(60)
     assert 'This week, Monday to Sunday' in d and d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
     assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
     assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
@@ -389,7 +396,7 @@ def spending(b):
     assert g.locator('section[aria-label="Non-discretionary"] .pr').count() == 4 and 'Budget to today' not in n[n.index('No budget set'):], n
     assert '$90 more to count, shared out to 14 February' in n and n.count('more to count') == 1, n
     assert 'Mortgage' in n and 'Last year by now: $4,200' in n and '$300 more' in n and '$130 less' in n, n
-    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
+    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say >> nth=1') and g.locator('text=Set targets').count() == 0 and fits(g)
     g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
     # tap a category for its payments, dearest first, and move one
     g.evaluate("""()=>{const all=[{id:71,payee:'Corner Market',date:'2027-01-03',amount:212.4,cat:2},{id:72,payee:'Bulk Foods Made-up',date:'2027-01-02',amount:120,cat:2,counted:30},{id:73,payee:'Toy <b>Shop</b>',date:'2027-01-04',amount:45.5,cat:2},{id:74,payee:'Corner Market',date:'2027-01-05',amount:-8,cat:2}];self.__asked=[];
@@ -406,10 +413,10 @@ def spending(b):
     g.select_option('#a-to', label='Gifts'); g.evaluate('self.__down=1'); g.tap('#a-save'); g.wait_for_timeout(60); assert 'didn’t move' in g.inner_text('#payd') and got.count() == 4
     g.evaluate('self.__down=0'); g.tap('#a-save'); g.wait_for_timeout(60); assert not g.is_visible('#payd') and got.count() == 3 and 'to Gifts' in g.inner_text('#toast') and g.evaluate('__asked.filter(b=>b.move).at(-1).move') == {'id': 73, 'to': 3}
     g.tap('#toast button'); g.wait_for_timeout(80); assert got.count() == 4 and g.evaluate('__asked.filter(b=>b.move).at(-1).move.to') == 2
-    g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall')
+    g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall'); SHOTS and g.screenshot(path=f'{SHOTS}/money-top-wall.png', full_page=True)
     row.click(); g.wait_for_timeout(40); assert g.locator('.pays').count() == 0 and not g.problems, g.problems
     # a summary from before the budgets were read
-    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[['))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and not g.problems, g.problems
+    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[[').replace(' days:', ' oldDays:').replace(' sofar:', ' oldSofar:'))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and g.locator('[data-plot=cash] .ln').count() == 1 and 'the year before' not in g.inner_text('.sofar') and not g.problems, g.problems
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
