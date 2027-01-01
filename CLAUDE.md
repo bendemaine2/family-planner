@@ -126,7 +126,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - PocketSmith sends long lists a page at a time, budgets included. Reading one page gave a year-old slice with no current budgets and no error, so use `all()` in `money-refresh`.
 - PocketSmith counts refunds as income; the summary takes them off the spending instead.
 - The deploy tool may refuse `reader/index.ts` by reference, thinking it holds a key. It doesn't; send the text in full.
-- **Doubles:** a repeating job is one row but shows on every day it falls, so two spare rows can look like eight. Count the rows before deleting. Deleting through the Supabase tool asks Ben to confirm, and times out after a minute.
+- **Doubles:** a repeating job is one row but shows on every day it falls, so two spare rows can look like eight. Count the rows before deleting. Deleting through the Supabase tool asks Ben to confirm, and times out after a minute. So does changing a table's rules. The iPhone app didn't show that question, but it went through with him in the Mac app, so wait until he's at the Mac.
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
@@ -147,7 +147,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
    **Sharing a payment over several weeks** went live 2027-01-01, with one set up. Ben wanted it done in PocketSmith, but that means splitting it into future-dated payments, which PocketSmith warns can make balances wrong, and there is no un-split.
    **Payments under each category** went live 2027-01-01, for both of them and with every category open, presents too, as Ben chose. Each category checked added up to its total, and PocketSmith accepted a change from the app's key. Not tried yet: undo for a payment that had no category (there were none). 
    **Balance graph first, high points, and spending against the last two years** went live 2027-01-02. With the real records, each day's balance matched the month ends and the yearly totals matched the month totals. `money-refresh` has the new `summary.js`; `payments` still runs the one before, which is fine because nothing it uses changed.
-   **Sharing a payment from the app, and rules for a shop** built 2027-01-02, **not live until Ben says yes**: run `019`, deploy `money-refresh` and `payments`, `select private.money_ping();`, check the coffee still counts the same, then `main`. Making a rule can't be tried without leaving one behind, so the first real one is the test.
+   **Sharing a payment from the app, and rules for a shop** went live 2027-01-02, and the coffee still counted the same afterwards. Making a rule can't be tried without leaving one behind, so Ben's first real one is the test: check it in PocketSmith.
    **Receipts** go live 2027-01-02. Reading was tried on one made-up receipt, `tests/receipt-photo.txt` (send it to `receipt` the way recipes are tried above): every price, the date and the total came out right, but one shortened name was misread some of the time. Savings under an item are marked by Claude and taken off by `clean()`, because Claude kept leaving them as lines of their own. Next: real receipts, above all long supermarket ones. Possible next: price changes for one item, and Claude answering questions about what they bought.
 4. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 5. **Wall iPad.** Later ideas: sorting school notes from a photo.
