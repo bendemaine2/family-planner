@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'into_job')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -151,8 +151,12 @@ def meals(b):
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
     # a dinner for a day, from the list, typed, and from the recipe itself
     g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
-    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
-    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#o-close')
+    # picking a recipe asks what it needs straight away. "Not now" keeps the dinner
+    assert is_open(g, 'needd') and g.inner_text('#n-for') == 'Salmon and greens is on for tomorrow. Tick what to add to the shopping list.' and g.is_disabled('#n-save'); g.click('#n-list .name:has-text("Broccoli")'); snap('picked'); g.click('#n-save'); g.wait_for_timeout(100)
+    assert amount('Broccoli') == ('1 head', "Panetta's") and not is_open(g, 'needd')
+    g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'needd')  # the same one again doesn't ask twice
+    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80); assert not is_open(g, 'needd')
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); assert is_open(g, 'needd') and not is_open(g, 'cookd'); g.click('#n-close'); assert 'Lentil soup' in g.inner_text('#toast')
     assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
     g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#o-close')
     # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
@@ -202,8 +206,8 @@ def siri(b):
 
 def children(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); body = lambda: g.inner_text('#main')
-    assert g.locator('.kids button').count() == 3 and '3 years, 9 months' in g.inner_text('.kids')
-    g.tap('.kids [data-i=c1]'); g.wait_for_timeout(60); assert fits(g) and g.evaluate('location.hash') == '#children/c1' and not g.locator('#people').is_visible()
+    assert g.locator('section[aria-label=Children] .kids button').count() == 3 and '3 years, 9 months' in g.inner_text('section[aria-label=Children] .kids')
+    g.tap('.kids [data-i=c1]'); g.wait_for_timeout(60); assert fits(g) and g.evaluate('location.hash') == '#children/c1'
     for t in ['Turning 7', 'Robin’s dentist', 'Label Rob’s lunchbox', 'Every Friday, 4 pm', 'Still right?']: assert t in body(), t
     assert 'Juno starts preschool' not in body() and 'Nappies' not in body()
     if SHOTS: g.screenshot(path=f'{SHOTS}/child-phone.png', full_page=True)
@@ -227,18 +231,31 @@ def children(b):
     assert not g.problems, g.problems
 
 def profile(b):
-    # Ben's page about Bridget shows only when Ben is picked. The database keeps it from Bridget's sign-in (tests/kids-database.mjs)
+    # Ben's page about Bridget is there whenever Ben is signed in, with nothing to pick, and never for Bridget (the database's side is in tests/kids-database.mjs)
+    g = ready(open_page(b, before="self.__me='Bridget';")); assert 'Just for' not in g.inner_text('#main') and 'Only you' not in g.inner_text('#main')
+    g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3  # not by its address either
+    g.click('#home'); g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); assert g.locator('.cards >> nth=0').locator('.bc').count() == 5 and 'Bridget' not in g.inner_text('.cards')
     g = ready(open_page(b)); mine = lambda: g.locator('section[aria-label="Just for Ben"]'); row = lambda: next(r for r in rows(g, 'kids') if r['id'] == 'c9')
-    pick = lambda p: (g.tap(f'[data-a=person][data-d={p}]'), g.wait_for_timeout(60))
-    assert mine().count() == 0; pick('Bridget'); assert mine().count() == 0 and 'Only you' not in g.inner_text('#main')
-    g.evaluate("location.hash='children/c9'"); g.wait_for_timeout(100); assert 'Blue tulips' not in g.inner_text('#main') and g.locator('.pick button').count() == 3; g.click('#home')  # not by its address either
-    pick('Ben'); assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
+    assert mine().count() == 1 and g.locator('section[aria-label=Children] .kids button').count() == 3 and fits(g)
+    top = lambda n: g.evaluate('n=>document.querySelector(`section[aria-label="${n}"]`).getBoundingClientRect().y', n); assert top('Calendar') < top('Children') < top('Just for Ben') < top('Money')  # not in the way at the top of a phone
     if SHOTS: g.wait_for_timeout(200); mine().scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/profile-home.png')
     g.tap('[data-a=kid][data-i=c9]'); g.wait_for_timeout(60); body = g.inner_text('#main'); assert 'Blue tulips' in body and 'Birthday' in body and 'Nappies' not in body and fits(g)
     assert 'Bridget can see it' in g.inner_text('#read') and g.locator('[data-a=bday],[data-a=kidadd]').count() == 0  # nothing here quietly makes a shared event
     if SHOTS: g.screenshot(path=f'{SHOTS}/profile.png', full_page=True)
     g.tap('[data-a=newfact][data-i=Treats]'); assert g.input_value('#f-s') == 'Favourites'; g.fill('#f-v', 'Dark chocolate'); g.tap('#ff .main'); g.wait_for_timeout(100); assert row()['only_for'] == 'Ben' and 'Dark chocolate' in g.inner_text('#main')
     g.tap('[data-a=kidedit]'); assert not g.locator('#k-del').is_visible() and not g.locator('#k-also').is_visible(); g.fill('#k-born', '1990-05-01'); g.tap('#kf .main'); g.wait_for_timeout(100); assert row()['only_for'] == 'Ben' and row()['born'] == '1990-05-01' and len(row()['facts']) == 3
+    # gift ideas: three occasions always there, and the birthday ones are the same list as on the Birthdays page
+    g.tap('[data-a=newfact][data-i=Birthday]'); assert g.inner_text('#f-h') == 'Birthday' and not g.locator('#f-k').is_visible() and not g.locator('#f-s').is_visible(); g.fill('#f-v', 'Pottery class\nA scarf'); g.tap('#ff .main'); g.wait_for_timeout(100)
+    g.tap('[data-a=newfact][data-i^=Valentine]'); g.fill('#f-v', 'Picnic'); g.tap('#ff .main'); g.wait_for_timeout(100)
+    g.tap('[data-a=newfact][data-d="Gift ideas"]:has-text("Another")'); assert g.locator('#f-k').is_visible(); g.fill('#f-k', 'Christmas'); g.fill('#f-v', 'Slippers'); g.tap('#ff .main'); g.wait_for_timeout(100)
+    assert g.locator('.fs:has-text("Gift ideas") .fl > button > span').all_inner_texts() == ['Birthday', 'Valentine’s Day', 'Anniversary', 'Christmas'] and 'A scarf' in g.inner_text('#main') and fits(g)
+    if SHOTS: g.wait_for_timeout(7500); g.screenshot(path=f'{SHOTS}/profile-gifts.png', full_page=True)
+    g.click('#home'); g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); card = g.locator('.cards .bc:has-text("Bridget")'); assert card.count() == 1 and 'Pottery class' in card.inner_text() and 'only you can see this' in card.inner_text() and 'Picnic' not in card.inner_text()
+    if SHOTS: card.scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/profile-birthdays.png')
+    card.tap(); assert not g.locator('#b-del').is_visible(); g.fill('#b-ideas', 'Pottery class\nConcert <b>tickets</b>'); g.tap('#bf .main'); g.wait_for_timeout(100)
+    got = [(f['s'], f['k'], f['v']) for f in row()['facts'] if f['s'] == 'Gift ideas']; assert got == [('Gift ideas', 'Birthday', 'Pottery class\nConcert <b>tickets</b>'), ('Gift ideas', 'Valentine’s Day', 'Picnic'), ('Gift ideas', 'Christmas', 'Slippers')], got
+    assert "Concert <b>tickets</b>" in g.inner_text(".cards")
+    assert row()['only_for'] == 'Ben' and not [r for r in rows(g, 'birthdays') if 'Bridget' in r['name']]
     # never offered as someone an event is about, even with the name in the title
     g.evaluate(answers([item('job', 'Ring Bridget')])); add(g, 'ring'); g.wait_for_selector('#chk[open]'); assert 'about' not in g.inner_text('#c-list'); g.tap('#c-list [data-a=fix]'); assert g.locator('#e-kids button').count() == 3
     assert not g.problems, g.problems
@@ -265,6 +282,31 @@ def coming(b):
     g.evaluate(answers([item('event', 'Juno’s first swim', date='2027-03-01')])); add(g, 'first swim'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-important'); g.tap('#ed .main'); assert 'In Coming up' in g.inner_text('#c-list'); g.tap('#c-save'); g.wait_for_timeout(150); assert row('Juno’s first swim')['important']
     assert not g.problems, g.problems
 
+def events(b):
+    # other events on the Birthdays page: the worked-out days and their own, with ideas for both to see and secret ones
+    go = lambda g: (g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'), g.wait_for_timeout(60)); g = ready(open_page(b)); go(g)
+    card = lambda n: g.locator(f'[data-a=occ].bc:has-text("{n}")'); row = lambda i: next((r for r in rows(g, 'occasions') if r['id'] == i), None); names = lambda: g.locator('[data-a=occ].bc .bn').all_inner_texts()
+    assert names() == ['UK Mother’s Day', 'A friend’s wedding', 'Australian Mother’s Day', 'UK Father’s Day', 'Australian Father’s Day'] and 'Sun 7 Mar' in card('UK Mother').inner_text() and 'Flowers by post' in card('UK Mother').inner_text(), names()
+    # ideas for one of the days: its name and date can't be changed, and secret ones are kept in a row of their own
+    card('Australian Mother').tap(); assert not g.locator('#v-name').is_visible() and not g.locator('#v-date').is_visible() and not g.locator('#v-del').is_visible() and cursor(g) == ''
+    g.fill('#v-ideas', 'Brunch'); g.fill('#v-secret', 'A necklace\nSpa day'); g.tap('#vf .main'); g.wait_for_timeout(100); assert not is_open(g, 'occd')
+    assert (row('au-mothers')['ideas'], row('au-mothers')['only_for']) == ('Brunch', None) and (row('au-mothers:Ben')['ideas'], row('au-mothers:Ben')['only_for']) == ('A necklace\nSpa day', 'Ben')
+    text = card('Australian Mother').inner_text(); assert 'Brunch' in text and 'Only you can see' in text and 'A necklace' in text
+    if SHOTS: g.wait_for_timeout(7500); g.screenshot(path=f'{SHOTS}/events-phone.png', full_page=True)
+    card('Australian Mother').tap(); g.fill('#v-ideas', 'Brunch out'); g.tap('#vf .main'); g.wait_for_timeout(100); assert row('au-mothers')['ideas'] == 'Brunch out'; g.tap('#toast button'); g.wait_for_timeout(100); assert row('au-mothers')['ideas'] == 'Brunch' and row('au-mothers:Ben')
+    if SHOTS:
+        g.tap('.addocc button'); g.fill('#v-name', 'A cousin’s wedding'); g.fill('#v-date', '2027-10-09'); g.fill('#v-ideas', 'Vase\nGift voucher'); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(500); g.screenshot(path=f'{SHOTS}/event-form.png'); g.tap('#v-cancel')
+    # their own: a day that's gone is refused unless it's every year
+    g.tap('.addocc button'); g.fill('#v-name', 'Wedding anniversary'); g.fill('#v-date', '2020-03-01'); g.tap('#vf .main'); assert 'has gone' in g.inner_text('#v-bad') and is_open(g, 'occd')
+    g.check('#v-year'); g.tap('#vf .main'); g.wait_for_timeout(100); assert names()[0] == 'Wedding anniversary' and 'Mon 1 Mar' in card('Wedding anniversary').inner_text() and fits(g)
+    # change, delete and undo, taking the secret ideas along
+    card('A friend').tap(); g.fill('#v-secret', 'Weekend away'); g.tap('#vf .main'); g.wait_for_timeout(100); assert row('oc1')['ideas'] == 'Picnic basket' and row('oc1:Ben')['ideas'] == 'Weekend away'
+    card('A friend').tap(); g.tap('#v-del'); g.wait_for_timeout(100); assert not row('oc1') and not row('oc1:Ben') and card('A friend').count() == 0; g.tap('#toast button'); g.wait_for_timeout(100); assert row('oc1') and 'Weekend away' in card('A friend').inner_text()
+    # no date yet, and when the app can't tell who is signed in there's no secret box
+    g.tap('.addocc button'); g.fill('#v-name', 'Christening'); g.fill('#v-secret', '<b>Cup</b>'); g.tap('#vf .main'); g.wait_for_timeout(100); assert names()[-1] == 'Christening' and 'No date yet' in card('Christening').inner_text() and '<b>Cup</b>' in card('Christening').inner_text()
+    h = ready(open_page(b, fake=FAKE.replace("self.__me||'Ben'", 'null'))); go(h); h.tap('[data-a=occ].bc >> nth=0'); assert not h.locator('#v-secret').is_visible()
+    assert not g.problems and not h.problems, g.problems
+
 def into_job(b):
     # an event becomes a job with one tick, and can go back
     g = ready(open_page(b)); row = lambda i: next(r for r in rows(g, 'items') if r['id'] == i); tid = lambda t: next(r['id'] for r in rows(g, 'items') if r['title'] == t)
@@ -285,7 +327,7 @@ def into_job(b):
 def birthdays(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
     assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
-    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards .bc').count() == 5 and fits(g) and not g.locator('#people').is_visible()
+    g.tap('section[aria-label=Birthdays] [data-a=page] >> nth=0'); g.wait_for_timeout(60); assert g.locator('.cards >> nth=0').locator('.bc').count() == 6 and fits(g)
     order = [r['next'] for r in g.evaluate("(async()=>{const s=supabase.createClient();return people((await s.from('kids').select().range()).data,(await s.from('birthdays').select().range()).data,'2026-12-29')})()")]; assert order == sorted(order)
     assert 'Turning 7' in card('Robin').inner_text() and 'A book about whales' in card('Robin').inner_text() and 'Turning' not in card('Sam').inner_text() and 'Turning' in card('Nana').inner_text()
     # a child's date and ideas live on the child, so they're never typed twice
@@ -306,9 +348,72 @@ def birthdays(b):
     g.evaluate("self.__refuse='42501'"); g.tap('.top [data-a=birth]'); g.fill('#b-name', 'Ben'); g.tap('#bf .main'); g.wait_for_timeout(100); assert 'surprise' in g.inner_text('#toast') and one('Ben') is None
     assert not g.problems, g.problems
 
+def private(b):
+    # "Only I can see this" on jobs and events. The database's side is in tests/private-database.mjs
+    g = ready(open_page(b)); row = lambda t: next(r for r in rows(g, 'items') if r['title'] == t); tid = lambda t: row(t)['id']; body = lambda: g.inner_text('#main')
+    assert g.locator('#people,[data-a=person]').count() == 0 and 'Return gym clothes' in body() and 'Playdate at the park' in body()  # everyone's things, no menu
+    i = tid('Playdate at the park'); card = f'.day [data-a=open][data-i={i}]'; g.tap(card); assert not g.is_checked('#e-only') and g.locator('#e-who').is_visible()
+    g.check('#e-only'); assert not g.locator('#e-who').is_visible()
+    if SHOTS: g.wait_for_timeout(400); g.screenshot(path=f'{SHOTS}/private-tick.png')
+    g.tap('#ed .main'); g.wait_for_timeout(100); r = row('Playdate at the park'); assert (r['only_for'], r['who']) == ('Ben', 'Ben') and 'Only you' in g.inner_text(card) and g.inner_text('#toast span') == 'Only you can see it now: Playdate at the park'
+    g.tap('#toast button'); g.wait_for_timeout(100); r = row('Playdate at the park'); assert (r['only_for'], r['who']) == (None, 'Bridget') and 'Only you' not in g.inner_text(card)
+    # a job: no "who" button to share it by accident, and ticking it off keeps it private
+    g.tap('.jr .name:has-text("Sort January care")'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(100); j = tid('Sort January care')
+    assert g.locator(f'[data-a=who][data-i={j}]').count() == 0 and 'Only you' in g.inner_text('section[aria-label=Jobs]')
+    if SHOTS: g.locator('section[aria-label=Jobs]').scroll_into_view_if_needed(); g.wait_for_timeout(300); g.screenshot(path=f'{SHOTS}/private-jobs.png'); g.evaluate('scrollTo(0,0)')
+    g.locator(f'[data-a=tick][data-i={j}]').first.tap(); g.wait_for_timeout(100); assert row('Sort January care')['only_for'] == 'Ben' and row('Sort January care')['done_at']
+    # an event with jobs takes them with it, new jobs for it are private too, and undo puts back only what changed
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.tap('#p-edit'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(150)
+    jobs = lambda: {r['title']: r['only_for'] for r in rows(g, 'items') if r['part_of'] == 'bp'}; assert set(jobs().values()) == {'Ben'} and len(jobs()) == 3
+    g.tap('#toast button'); g.wait_for_timeout(200); assert set(jobs().values()) == {None} and row('Birthday party')['only_for'] is None and row('Order the cake')['who'] == 'Bridget'
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.tap('#p-edit'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(150)
+    g.tap('section[aria-label="Looking forward"] button:has-text("Birthday party")'); g.fill('#p-new', 'Hide the present'); g.tap('#p-add button'); g.wait_for_timeout(100); assert row('Hide the present')['only_for'] == 'Ben'; g.tap('#p-close')
+    # added from the bar: ticked on the check screen
+    g.evaluate(answers([item('job', 'Book the surprise')])); add(g, 'surprise'); g.wait_for_selector('#chk[open]'); g.tap('#c-list [data-a=fix]'); g.check('#e-only'); g.tap('#ed .main'); assert 'Only you can see this' in g.inner_text('#c-list') and g.locator('#c-list [data-a=dwho]').count() == 0
+    if SHOTS: g.screenshot(path=f'{SHOTS}/private-check.png')
+    g.tap('#c-save'); g.wait_for_timeout(150); assert row('Book the surprise')['only_for'] == 'Ben'
+    # a screen that's behind can't share something the other device just made private
+    g.evaluate("i=>{const c=supabase.createClient();return c.from('items').upsert({id:i,only_for:'Ben'})}", tid('School shoes')); g.locator('.jr:has-text("School shoes") [data-a=who]').tap(); g.wait_for_timeout(100); assert row('School shoes')['only_for'] == 'Ben' and row('School shoes')['who'] == 'Ben'
+    # on Bridget's sign-in the tick puts their name on it, and a sign-in the app can't name isn't offered it
+    g.click('[data-a=mode][data-d=month]'); g.wait_for_timeout(60); assert fits(g) and not g.problems, g.problems
+    g = ready(open_page(b, before="self.__me='Bridget';")); g.tap('.jr .name:has-text("Sort January care")'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(100); assert next(r for r in rows(g, 'items') if r['title'] == 'Sort January care')['only_for'] == 'Bridget'
+    g = ready(open_page(b, fake=FAKE.replace("self.__me||'Ben':", "null:"))); g.tap('.jr .name:has-text("Sort January care")'); assert not g.locator('#e-only').is_visible() and not g.problems, g.problems
+
+def spending(b):
+    g = ready(open_page(b)); tile = g.inner_text('section[aria-label="Money"]'); assert '2 running ahead' in tile and 'last year' not in tile, tile
+    g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
+    assert 'This week, Monday to Sunday' in d and d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
+    assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
+    assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
+    assert d.count('On track') == 3 and d.count('A little ahead') == 1 and d.count('Over budget') == 1 and 'Budget to today: $33' in d, d  # two days into a week
+    assert g.locator('section[aria-label="Non-discretionary"] .pr').count() == 4 and 'Budget to today' not in n[n.index('No budget set'):], n
+    assert '$90 more to count, shared out to 14 February' in n and n.count('more to count') == 1, n
+    assert 'Mortgage' in n and 'Last year by now: $4,200' in n and '$300 more' in n and '$130 less' in n, n
+    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
+    g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
+    # tap a category for its payments, dearest first, and move one
+    g.evaluate("""()=>{const all=[{id:71,payee:'Corner Market',date:'2027-01-03',amount:212.4,cat:2},{id:72,payee:'Bulk Foods Made-up',date:'2027-01-02',amount:120,cat:2,counted:30},{id:73,payee:'Toy <b>Shop</b>',date:'2027-01-04',amount:45.5,cat:2},{id:74,payee:'Corner Market',date:'2027-01-05',amount:-8,cat:2}];self.__asked=[];
+      const places=[[2,'Groceries','Essentials'],[3,'Gifts','Discretionary'],[4,'Fun and games','Discretionary'],[5,'Household','Essentials']].map(([id,name,group])=>({id,name,group}));
+      self.__fn=b=>{__asked.push(b);if(self.__down)return{data:{ok:false,reason:'busy'}};if(b.move){all.find(p=>p.id===b.move.id).cat=b.move.to;return{data:{ok:true}}}return{data:{ok:true,places,payments:all.filter(p=>p.cat===2).map(p=>({...p}))}}}}""")
+    snap = lambda n: SHOTS and (n == 'move' or row.evaluate('e=>scrollTo(0,e.getBoundingClientRect().top+scrollY-120)'), g.screenshot(path=f'{SHOTS}/payments-{n}.png'))
+    row = g.locator('[data-a=pays][data-d="Essentials|Groceries"]'); got = g.locator('.pays [data-a=pay]')
+    g.evaluate('self.__down=1'); row.click(); g.wait_for_timeout(60); assert 'Couldn’t get the payments' in g.inner_text('.pays')
+    g.evaluate('self.__down=0'); g.tap('[data-a=again]'); g.wait_for_timeout(60); assert g.evaluate("__asked.at(-1).name+__asked.at(-1).group+(__to==='payments')") == 'GroceriesEssentialstrue'
+    t = got.all_inner_texts(); assert len(t) == 4 and '$212.40' in t[0] and 'Shared out, $30.00 counted so far' in t[1] and 'Toy <b>Shop</b>' in t[2] and '$8.00 back' in t[3], t
+    assert row.get_attribute('aria-expanded') == 'true' and min(x['height'] for x in (got.nth(i).bounding_box() for i in range(4))) >= 44 and fits(g); snap('list')
+    assert g.evaluate("[...document.querySelectorAll('.pays li b')].every(b=>b.scrollWidth<=b.clientWidth+1)")
+    got.nth(2).tap(); g.wait_for_timeout(60); assert g.input_value('#a-to') == '2' and g.locator('#a-to option').count() == 4 and '$45.50' in g.inner_text('#a-when'); snap('move')
+    g.select_option('#a-to', label='Gifts'); g.evaluate('self.__down=1'); g.tap('#a-save'); g.wait_for_timeout(60); assert 'didn’t move' in g.inner_text('#payd') and got.count() == 4
+    g.evaluate('self.__down=0'); g.tap('#a-save'); g.wait_for_timeout(60); assert not g.is_visible('#payd') and got.count() == 3 and 'to Gifts' in g.inner_text('#toast') and g.evaluate('__asked.filter(b=>b.move).at(-1).move') == {'id': 73, 'to': 3}
+    g.tap('#toast button'); g.wait_for_timeout(80); assert got.count() == 4 and g.evaluate('__asked.filter(b=>b.move).at(-1).move.to') == 2
+    g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall')
+    row.click(); g.wait_for_timeout(40); assert g.locator('.pays').count() == 0 and not g.problems, g.problems
+    # a summary from before the budgets were read
+    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[['))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, into_job]:
+    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

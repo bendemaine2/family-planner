@@ -82,6 +82,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 .jr{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:52px}
 .jr .name{flex:1;padding:8px 4px;min-height:44px;font-size:17px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}.jr small{display:block;color:var(--soft);font-size:14px;font-weight:400}
 .who{flex:none;min-width:78px;min-height:44px;border-radius:22px;text-align:center;font-weight:700;font-size:15px;padding:0 10px;background:var(--c);color:var(--on)}
+.who.only{display:flex;align-items:center;justify-content:center;gap:5px;background:var(--event);color:var(--ink)}.lock{width:1em;height:1em;flex:none;vertical-align:-.12em;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2.4}.who .lock{margin:0}
 .who.none{background:none;border:2px dashed var(--soft);color:var(--ink)}
 .full .lists{display:grid;gap:14px 40px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
 .full .lists h3{margin:0 0 4px;font:700 24px/1.1 "Bricolage Grotesque",Figtree,sans-serif;color:var(--ink)}.full .lists h3.hot{color:var(--warn)}
@@ -90,7 +91,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-i
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft);margin-top:8px}
 .usual{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.usual h3{font-size:22px}.usual p{margin:4px 0 12px;color:var(--soft)}
 
-@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children],.p-home [aria-label=Birthdays]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
+@container app (max-width:999px){.p-home .col{display:contents}.p-home [aria-label=Calendar]{order:1}.p-home [aria-label=Jobs],.p-home [aria-label=Meals]{order:3}.p-home [aria-label=Shopping]{order:4}.p-home [aria-label=Children],.p-home [aria-label=Birthdays],.p-home [aria-label^="Just for"]{order:5}.p-home [aria-label=Money]{order:6}.day>button{padding:9px 12px}.num{font-size:27px}.things{padding:7px 10px;align-content:center}.month em{height:6px;padding:0;font-size:0;background:var(--today)}.month small{display:none}.top h2{font-size:26px}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between}.ctl .seg button{padding:0 14px}}
 @container app (min-width:1000px){
  .wrap{padding-left:28px;padding-right:28px;gap:18px}#main,.col{gap:18px}
  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
@@ -107,18 +108,18 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .money b{color:var(--ink)}.say{font:700 clamp(24px,3cqw,34px)/1.12 "Bricolage Grotesque",Figtree,sans-serif;margin:4px 0 6px;max-width:24em;text-wrap:balance}.why{font-size:18px;margin:0 0 20px;color:var(--soft)}
 .figs{border-block:1px solid var(--line);padding:16px 0}
 .two{display:grid;gap:28px 48px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));margin-top:24px}.two h3{font-size:22px;margin-bottom:4px}.sub{margin:0 0 12px;color:var(--soft)}
-.key{display:flex;gap:18px;margin:0 0 6px;color:var(--soft)}.key span::before,.tip span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle;background:currentColor}.key .k1::before,.tip .k1::before{background:var(--less)}.key .k2::before,.tip .k2::before{background:var(--mute)}
+.lg{display:flex;gap:18px;margin:0 0 6px;color:var(--soft)}.lg span::before,.tip span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle;background:currentColor}.lg .k1::before,.tip .k1::before{background:var(--less)}.lg .k2::before,.tip .k2::before{background:var(--mute)}
 .plot{position:relative;touch-action:pan-y}.plot svg{display:block;overflow:visible}.plot text{fill:var(--soft);font-size:13px}.plot .f1,.plot circle{fill:var(--less)}.plot .f2{fill:var(--mute)}.plot .ln{fill:none;stroke:var(--less);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.plot circle{stroke:var(--card);stroke-width:2}.gr{stroke:var(--line)}.hair{stroke:var(--soft)}
 .tip{position:absolute;top:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;display:grid;gap:2px;white-space:nowrap;pointer-events:none}.tip b{color:inherit}
-.lm,.lines{list-style:none;margin:0;padding:0}.lm li{display:grid;grid-template-columns:minmax(90px,8.5em) 1fr 7em;gap:10px;align-items:center;min-height:38px}.lm b{text-align:end;white-space:nowrap}
-.dv{display:grid;grid-template-columns:1fr 1fr}.half{display:flex;height:18px}.half.l{justify-content:flex-end;border-inline-end:1px solid var(--soft)}
-.b-less{background:var(--less)}.b-more{background:var(--more)}.half i{height:18px}.half.l i{border-radius:4px 0 0 4px}.half.r i{border-radius:0 4px 4px 0}
+.bts,.lines{list-style:none;margin:0;padding:0}
+.bts>li{border-bottom:1px solid var(--line)}.bts .bt{width:100%;text-align:left;border-bottom:0}.bts .bt>span:first-child>b::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 3px 9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.bts .bt[aria-expanded=true]>span:first-child>b::after{transform:rotate(225deg);margin-bottom:-1px}.pays{padding:0 0 12px 14px;margin-left:2px;border-left:3px solid var(--event)}.pays .sub{margin:0}.pays li:last-child{border:0}.pays li button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:left}.pays li span{min-width:0;overflow-wrap:anywhere}.pays li b{white-space:nowrap;flex:none}
+.two.first{margin:20px 0 32px}.spn{margin-top:18px}.two h4{font-size:17px;margin:18px 0 2px;color:var(--soft)}.bt{display:grid;gap:7px;padding:10px 0 12px;border-bottom:1px solid var(--line)}.bt>span:first-child,.bt small{display:flex;justify-content:space-between;gap:2px 14px;flex-wrap:wrap}.bt small{color:var(--soft);font-size:15px}
+.money .flag{font-weight:600;color:var(--more)}.money .flag.fine,.money .flag.near{color:var(--less)}.flag::before{content:"";display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:7px;background:currentColor}.pr{display:grid;gap:3px}.pr i{display:block;height:10px;border-radius:5px}.b-was{background:var(--mute)}
+.b-less{background:var(--less)}.b-more{background:var(--more)}
 .lines li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);min-height:46px;padding:4px 0}.lines small{display:block;color:var(--soft);font-size:14px}.lines+.sub{margin-top:10px}
-.tg summary{display:grid;gap:6px;margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--line);list-style:none}.tg summary::-webkit-details-marker{display:none}.tg summary>span:first-child,.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}.tg small{color:var(--soft);font-weight:400;font-size:15px}.tg .lines{padding:0 0 10px 14px}
+.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}
 .tr{position:relative;display:block;height:14px;border-radius:7px;background:var(--event)}.tr i{display:block;height:14px;border-radius:7px}.tr u{position:absolute;top:-4px;width:2px;height:22px;background:var(--ink)}.goal{padding:10px 0 14px;display:grid;gap:8px}
-.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.tbl th,.tbl td{text-align:end;padding:8px 6px;border-bottom:1px solid var(--line)}.tbl th:first-child,.tbl td:first-child{text-align:start}.tbl .g th{padding-top:18px;font-size:18px}
 .more{white-space:nowrap}
-@container app (max-width:599px){.lm li{grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0}.lm .dv{grid-row:2;grid-column:1/-1}}
 
 /* coming up, looking forward and goals */
 .b-go{background:var(--today)}.hd{font-size:22px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd+.sub{margin-top:-6px}
@@ -153,7 +154,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .fl{margin-bottom:10px}.fl button{width:100%;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:1px}.fl b{font-weight:500;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}.kidnew{margin:8px 0 0}.own{margin-top:22px}
 
 /* birthdays */
-.gifts{margin:2px 0 0;padding-left:20px;font-weight:400}.gifts li{overflow-wrap:anywhere}.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:12px}#b-bad{margin:0;color:var(--warn)}#b-bad:empty{display:none}#birthd label small{font-weight:400;color:var(--soft)}
+.gifts{margin:2px 0 0;padding-left:20px;font-weight:400}.gifts li{overflow-wrap:anywhere}.dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:12px}#b-bad{margin:0;color:var(--warn)}#b-bad:empty{display:none}.fl .none{color:var(--soft)}.addocc{margin-top:14px}#v-bad{margin:0;color:var(--warn)}#v-bad:empty{display:none}#occd label small,#birthd label small,#factd label small{font-weight:400;color:var(--soft)}
 
 /* pop-ups */
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
@@ -172,7 +173,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <label class="ck"><input id="see" type="checkbox">Show password</label>
 <button class="pill main">Sign in</button><p id="bad" role="alert"></p></form></section>
 <div id="app" hidden><div class="wrap">
-<header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div><div class="seg" id="people" role="group" aria-label="Whose"></div></header>
+<header><div class="lead"><button class="pill" id="home" data-a="page" data-d="home">Home</button><h1 id="date">Our week</h1></div></header>
 <div><form id="add"><input id="q" autocomplete="off" enterkeyhint="done" aria-label="Add anything"><button type="button" id="mic" aria-pressed="false" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="pill" id="go">Add</button></form><p id="read" aria-live="polite"></p></div>
 <p id="note" role="status" hidden></p>
 <main id="main"></main>
@@ -181,7 +182,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Change this</h2><form id="ed" method="dialog">
 <label class="w">What<input id="e-title" required maxlength="200"></label>
 <label class="w ck"><input id="e-job" type="checkbox">It’s a job, to tick off when it’s done</label>
-<label class="w">Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
+<label class="w ck" id="ol"><input id="e-only" type="checkbox">Only I can see this</label>
+<label class="w" id="wl">Who<select id="e-who"><option value="">Nobody yet</option><option>Ben</option><option>Bridget</option><option>Both</option></select></label>
 <label>Day<input id="e-date" type="date"></label><label>Repeats<select id="e-rep"><option value="">Never</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every fortnight</option><option value="m">Every month</option><option value="y">Every year</option></select></label>
 <label>Starts<input id="e-time" type="time"></label><label>Ends<input id="e-end" type="time"></label>
 <label class="w" id="ul">Last day, if it’s more than one<input id="e-until" type="date"></label>
@@ -208,22 +210,21 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <dialog id="kidd" aria-labelledby="k-h"><h2 id="k-h"></h2><form id="kf" method="dialog"><label class="w">Name<input id="k-name" required maxlength="40" autocomplete="off"></label>
 <label class="w">Date of birth<input id="k-born" type="date"></label><div class="w" id="k-names"><label>Other names you use, with commas between<input id="k-also" maxlength="120" autocomplete="off"></label><p class="w sub" style="margin:0">Anything with one of these names in it shows on their page by itself.</p></div>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="k-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="k-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
-<dialog id="factd" aria-labelledby="f-h"><h2 id="f-h"></h2><form id="ff" method="dialog"><label>What<input id="f-k" required maxlength="40" autocomplete="off"></label><label>Goes under<select id="f-s"></select></label>
-<label class="w">Detail<textarea id="f-v" rows="2" maxlength="600" required></textarea></label>
+<dialog id="factd" aria-labelledby="f-h"><h2 id="f-h"></h2><form id="ff" method="dialog"><label id="f-kl">What<input id="f-k" required maxlength="40" autocomplete="off"></label><label id="f-sl">Goes under<select id="f-s"></select></label>
+<label class="w">Detail<small id="f-each">One on each line</small><textarea id="f-v" rows="2" maxlength="600" required></textarea></label>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="f-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="f-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
 <dialog id="birthd" aria-labelledby="b-h"><h2 id="b-h"></h2><form id="bf" method="dialog"><label class="w" id="b-who">Name<input id="b-name" maxlength="60" autocomplete="off"></label>
 <div class="w dob"><label>Day<input id="b-day" type="number" min="1" max="31" inputmode="numeric"></label><label>Month<select id="b-month"></select></label><label>Year<input id="b-year" type="number" min="1900" inputmode="numeric" placeholder="If known"></label></div>
 <label class="w">Present ideas<small>One on each line</small><textarea id="b-ideas" rows="4" maxlength="600"></textarea></label><p class="w sub" id="b-hid" style="margin:0">If this is Ben or Bridget, they won’t see it when they’re signed in as themselves.</p><p class="w" id="b-bad" role="alert"></p>
 <div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="b-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="b-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
+<dialog id="occd" aria-labelledby="v-h"><h2 id="v-h"></h2><form id="vf" method="dialog"><label class="w" id="v-what">What is it?<input id="v-name" maxlength="80" autocomplete="off" placeholder="A wedding, a christening"></label>
+<label class="w" id="v-when">Date<input id="v-date" type="date"></label><label class="w ck" id="v-yl"><input id="v-year" type="checkbox">Every year</label>
+<label class="w">Present ideas<small>One on each line. You both see these.</small><textarea id="v-ideas" rows="3" maxlength="2000"></textarea></label><label class="w" id="v-sl">Secret present ideas<small>Only you can see these.</small><textarea id="v-secret" rows="3" maxlength="2000"></textarea></label><p class="w" id="v-bad" role="alert"></p>
+<div class="w row" style="justify-content:space-between"><button type="button" class="pill" id="v-del" style="color:var(--warn)">Delete</button><span class="row"><button type="button" class="pill" id="v-cancel">Cancel</button><button class="pill main">Save</button></span></div></form></dialog>
 <dialog id="idea" aria-labelledby="ih"><h2 id="ih">Suggest a change</h2><form id="idf" method="dialog"><label class="w">What would make this better?<textarea id="i-text" rows="3" maxlength="2000" required></textarea></label>
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
 <dialog id="pland" aria-labelledby="p-h"><h2 id="p-h"></h2><p id="p-when"></p><p id="p-notes"></p><div id="p-jobs"></div><form id="p-add"><label class="w">Add a job<input id="p-new" autocomplete="off" placeholder="Ben to order the cake by Friday"></label><button class="pill w">Add job</button></form><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="p-edit">Change details</button><button class="pill main" id="p-close">Close</button></div></dialog>
-<dialog id="targd" aria-labelledby="t-h"><h2 id="t-h">Monthly targets</h2><form id="tf" method="dialog">
-<label class="w">Fixed<input id="t-Fixed" type="number" min="0" step="any" inputmode="decimal"></label>
-<label class="w">Essentials<input id="t-Essentials" type="number" min="0" step="any" inputmode="decimal"></label>
-<label class="w">Discretionary<input id="t-Discretionary" type="number" min="0" step="any" inputmode="decimal"></label>
-<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="t-cancel">Cancel</button><button class="pill main">Save</button></div></form></dialog>
 <dialog id="goald" aria-labelledby="g-h"><h2 id="g-h"></h2><form id="gf" method="dialog">
 <label class="w">What are you aiming for?<input id="g-name" required maxlength="80"></label>
 <label>How you’ll track it<select id="g-kind"><option value="n">Count the times</option><option value="$">Money saved</option><option value="jobs">Finish a set of jobs</option></select></label>
@@ -247,6 +248,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <label class="w">Ingredients<small>One on each line, like “Mince, 500g”</small><textarea id="r-ing" rows="8"></textarea></label><label class="w">Method<small>One step on each line</small><textarea id="r-how" rows="6" maxlength="10000"></textarea></label>
 <div class="w row foot"><button type="button" class="pill" id="r-del" style="color:var(--warn)">Delete</button><span class="row" style="margin-left:auto"><button type="button" class="pill" id="r-cancel">Cancel</button><button class="pill main" id="r-save">Save</button></span></div></form></dialog>
 <dialog id="needd" aria-labelledby="n-h"><h2 id="n-h">What do you need?</h2><p class="sub" id="n-for" style="margin-bottom:0"></p><button class="more" id="n-all">Tick all</button><div id="n-list"></div><div class="row foot" style="margin-top:16px"><button class="pill" id="n-close">Cancel</button><button class="pill main" id="n-save"></button></div></dialog>
+<dialog id="payd" aria-labelledby="a-h"><h2 id="a-h">Move this payment</h2><p style="margin:0"><b id="a-what"></b></p><p class="sub" id="a-when"></p><form id="af" method="dialog"><label class="w">Category<select id="a-to"></select></label><p class="w sub" style="margin:0">This changes it in PocketSmith too.</p><p class="w" id="a-bad" role="status" style="margin:0"></p><div class="row w" style="justify-content:space-between"><button type="button" class="pill" id="a-close">Cancel</button><button class="pill main" id="a-save">Move</button></div></form></dialog>
 <dialog id="nightd" aria-labelledby="m-h"><h2 id="m-h"></h2><form id="mf" method="dialog"><label class="w">Find a recipe, or type anything<input id="m-text" maxlength="120" autocomplete="off" placeholder="Leftovers, takeaway, out for dinner"></label><button class="pill w">Save</button></form><div id="m-list"></div><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="m-none">Nothing planned</button><button class="pill main" id="m-close">Close</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <script src="supabase.js"></script><script src="config.js"></script><script src="words.js"></script><script src="shops.js"></script><script src="meals.js"></script><script src="money.js"></script><script src="kids.js"></script><script src="app.js"></script>
