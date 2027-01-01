@@ -1,5 +1,5 @@
 /* The money page. Everything on it is worked out from one summary:
-   {asof, cash:[{k,v}], out:[{name,group,m:[24 months],p}], in:{m:[24],p}, bills:[{name,date,amount}], goals:[{name,saved,goal}], track:[{name,group,unit,n,start,end,spent,then,set,carry,budget}], months:['2025-01',...]}
+   {asof, days:{from,v:[balance each day],pay:[days pay came in]}, sofar:{jan:[this year,last,the one before],jul:[the same]}, cash:[{k,v}], out:[{name,group,m:[24 months],p}], in:{m:[24],p}, bills:[{name,date,amount}], goals:[{name,saved,goal}], track:[{name,group,unit,n,start,end,spent,then,set,carry,budget}], months:['2025-01',...]}
    m is January last year to this month; p is last year's figure for this month up to today's date, so part-months compare fairly.
    track is each category over its own budget period; no budget in it means none is set. */
 const $$=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-AU'),sum=a=>a.reduce((x,y)=>x+y,0);
@@ -52,20 +52,45 @@ function area([name,groups],s,M,open){const all=s.track.filter(c=>groups.include
  for(const c of[...on].sort((a,b)=>(a.unit==='month')-(b.unit==='month')||a.n-b.n||(a.end<b.end?-1:a.end>b.end?1:0))){const p=period(c);by.has(p)?by.get(p).push(c):by.set(p,[c])}
  return`<section aria-label="${name}"><h3>${name}</h3>${on.length?'':'<p class="sub">No budgets set here in PocketSmith yet.</p>'}${[...by].map(([p,cs])=>`<h4>${p}</h4><ul class="bts">${cs.map(c=>budgetRow(c,M,open[keyOf(c)])).join('')}</ul>`).join('')}${off.length?`<h4>No budget set, this month</h4><div class="lg"><span class="k1">This year</span><span class="k2">Last year</span></div><ul class="bts">${off.map(c=>plainRow(c,open[keyOf(c)])).join('')}</ul>`:''}</section>`}
 
+/* each month's high point: the most in the bank on a day pay came in. Without that rule, pay from late in a month would make the next month's high its 1st. */
+const dayOf=(k,n)=>day(plus(k,n));
+function highs(D){const by=new Map();for(const i of D?.pay||[]){const d=dayOf(D.from,i),m=key(d).slice(0,7),h=by.get(m);if(!h||D.v[i]>h.v)by.set(m,{i,m,d,v:D.v[i],name:M_[d.getMonth()]})}
+ const a=[...by.values()].sort((x,y)=>x.i-y.i);return a.map((h,n)=>({...h,was:a[n-1]||null}))}
+const against=h=>!h.was?'':Math.abs(h.v-h.was.v)<1?`the same as ${h.was.name}’s`:`${$$(Math.abs(h.v-h.was.v))} ${h.v<h.was.v?'lower':'higher'} than ${h.was.name}’s`;
+function bank(M,s){const a=highs(M.days),h=a.at(-1);return`<section class="bank" aria-label="In the bank"><h3>In the bank</h3><p class="big num">${$$(s.cash)}</p><p class="sub">${upDown(s.cashD)} since ${lastEnd(M)}, ${s.cashY<0?'down':'up'} ${$$(Math.abs(s.cashY))} on a year ago</p>
+ ${h?`<p class="high">The last high point was <b>${$$(h.v)}</b> on ${h.d.getDate()} ${h.name}${h.was?', '+against(h):''}.</p>`:''}<div class="plot" data-plot="cash"></div>${h?`<p class="sub">Each dot is the most you had that month on a day pay came in.</p><details><summary>See every high point</summary><ul class="lines">${[...a].reverse().map(h=>`<li><span>${h.d.getDate()} ${h.name}${h.was?`<small>${against(h).replace(/^t/,'T')}</small>`:''}</span><b>${$$(h.v)}</b></li>`).join('')}</ul></details>`:''}</section>`}
+/* all spending this year so far, beside the same dates in the two years before */
+function spentSoFar(M,s,fin){const[now,...back]=M.sofar?M.sofar[fin?'jul':'jan']:[s.out.now,s.out.then,null],old=[['last year',back[0]],['the year before',back[1]]].filter(([,v])=>v!==null&&v!==undefined),top=Math.max(now,...old.map(o=>o[1]),1),row=(t,v,c)=>`<li><span><b>${t}</b><span>${$$(v)}</span></span>${bar(v,top,c)}</li>`;
+ return`<section class="sofar" aria-label="Spent so far"><p class="say">${$$(now)} spent since 1 ${fin?'July':'January'}</p><p class="why">${old.length?'By the same date, that’s '+list(old.map(([t,v])=>Math.abs(now-v)<1?'the same as '+t:`${lessMore(now-v)} than ${t}`))+'.':'No earlier year to compare yet.'}</p>${old.length?`<ul>${row('This year',now,'b-less')}${old.map(([t,v])=>row(t[0].toUpperCase()+t.slice(1)+' by now',v,'b-was')).join('')}</ul>`:''}</section>`}
+
 function moneyPage(M,hidden,fin,open={}){if(hidden)return'<div class="body"><p class="empty">Amounts are hidden on this screen. Tap Show amounts to see them.</p></div>';
  const s=moneySum(M,fin),mo=M_[Number(M.months.at(-1).slice(5))-1],since=fin?'July':'January',n=s.watch.length,fig=(a,b,c)=>`<div><dt>${a}</dt><dd class="num">${b}</dd><dd>${c}</dd></div>`;
- return`<div class="body money">${s.plans.length?`<p class="say">${n?`${n} of your ${s.plans.length} budgets ${n===1?'is':'are'} running ahead.`:'Your budgets are all on track.'}</p>${n?`<p class="why">${E_(names(s.watch))}.</p>`:''}`:''}
- <dl class="figs">${fig('In the bank',$$(s.cash),`${upDown(s.cashD)} since ${lastEnd(M)}`)}${fig(mo+' so far',$$(s.month),`${lessMore(s.month-s.usual)} than by this day last year`)}${fig('Left over since '+since,$$(s.left),`${$$(s.in.now)} came in`)}</dl>
+ return`<div class="body money">${bank(M,s)}${spentSoFar(M,s,fin)}${s.plans.length?`<p class="say">${n?`${n} of your ${s.plans.length} budgets ${n===1?'is':'are'} running ahead.`:'Your budgets are all on track.'}</p>${n?`<p class="why">${E_(names(s.watch))}.</p>`:''}`:''}
+ <dl class="figs">${fig(mo+' so far',$$(s.month),`${lessMore(s.month-s.usual)} than by this day last year`)}${fig('Left over since '+since,$$(s.left),`${$$(s.in.now)} came in`)}</dl>
  ${M.track?`<p class="sub spn">The line on each bar marks where you’d expect to be by today. Last year is the average for the same stretch: a usual week, month or year, up to this point. Tap a category to see its payments.</p><div class="two first">${AREAS.map(a=>area(a,s,M,open)).join('')}</div>`:'<p class="empty">Budgets will show after the next update from PocketSmith.</p>'}
  <div class="two"><section><h3>Spending, month by month</h3><div class="lg"><span class="k1">This year</span><span class="k2">Last year</span></div><div class="plot" data-plot="year"></div></section>
- <section><h3>In the bank, month by month</h3><p class="sub">${upDown(s.cashY)} on a year ago</p><div class="plot" data-plot="cash"></div></section>
  <section><h3>Bills coming up</h3><p class="sub">Worked out from what you’ve paid before</p><ul class="lines">${M.bills.map(b=>`<li><span>${E_(b.name)}<small>${nice(b.date,today_())}</small></span><b>${$$(b.amount)}</b></li>`).join('')||'<li>None in the next month</li>'}</ul><p class="sub">${$$(sum(M.bills.map(b=>b.amount)))} in all, leaving about ${$$(s.cash-sum(M.bills.map(b=>b.amount)))}</p></section>
  <section><h3>Putting money aside</h3>${(M.goals?.length?'':'<p class="empty">Add a goal and choose “Money saved” to see it here.</p>')+(M.goals||[]).map(g=>`<div class="goal"><span><b>${E_(g.name)}</b><span>${$$(g.saved)} of ${$$(g.goal)}</span></span><span class="tr">${bar(g.saved,g.goal,'b-less')}</span></div>`).join('')}</section></div>
  <p class="sub">${M.problem?E_(M.problem):M.updated?'From PocketSmith, '+new Date(M.updated).toLocaleString('en-AU',{weekday:'long',hour:'numeric',minute:'2-digit'}):''}</p></div>`}
 const E_=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),today_=()=>key(new Date());
 
+/* the balance day by day, with each month's high point marked. The scale needn't start at nothing: it's the ups and downs that matter here. */
+function dayPlot(el,W,D){const H=W<560?250:300,L=44,R=14,T=26,B=26,v=D.v,N=v.length,a=highs(D),lo=Math.min(...v),hi=Math.max(...v),step=[500,1e3,2e3,5e3,1e4,2e4,5e4,1e5].find(k=>(hi-lo)/k<=5)||2e5,min=Math.floor(lo/step)*step,max=Math.max(min+step,Math.ceil(hi/step)*step);
+ const px=i=>L+(W-L-R)*i/(N-1||1),py=x=>T+(H-T-B)*(1-(x-min)/(max-min)),k1=n=>`${n<0?'-':''}$${n?(Math.abs(n)/1e3).toFixed(Math.abs(n)%1e3?1:0)+'k':0}`;
+ let g='';for(let y=min;y<=max;y+=step)g+=`<line class="gr" x1="${L}" x2="${W-R}" y1="${py(y)}" y2="${py(y)}"/><text x="${L-8}" y="${py(y)+4}" text-anchor="end">${k1(y)}</text>`;
+ const firsts=v.map((_,i)=>dayOf(D.from,i)).map((d,i)=>({d,i})).filter(x=>x.d.getDate()===1),gap=(W-L-R)/Math.max(1,firsts.length-1),every=Math.ceil(36/gap);firsts.forEach(({d,i},n)=>{if(n%every===0)g+=`<text x="${px(i)}" y="${H-6}" text-anchor="middle">${M_[d.getMonth()].slice(0,3)}</text>`});
+ g+=`<path class="ln thin" d="${v.map((x,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(x).toFixed(1)).join('')}"/>`;
+ if(a.length>1)g+=`<path class="tops" d="${a.map((h,n)=>(n?'L':'M')+px(h.i).toFixed(1)+' '+py(h.v).toFixed(1)).join('')}"/>`;
+ /* a label on every dot where there's room, otherwise the last two */
+ a.forEach((h,n)=>{g+=`<circle class="top" cx="${px(h.i)}" cy="${py(h.v)}" r="5"/>`;if(gap>=52||n>=a.length-1||n===a.length-2&&px(a.at(-1).i)-px(h.i)>46)g+=`<text class="tag" x="${Math.min(px(h.i),W-R-12)}" y="${py(h.v)-11}" text-anchor="middle">$${(h.v/1e3).toFixed(1)}k</text>`});
+ el.innerHTML=`<svg width="${W}" height="${H}" role="img" aria-label="Money in the bank each day for a year, with each month’s high point marked">${g}<line class="hair" y1="${T}" y2="${H-B}"/></svg><div class="tip" hidden></div>`;
+ const tip=el.lastChild,hair=el.querySelector('.hair'),off=()=>{tip.hidden=true;hair.style.display='none'};off();
+ el.onpointerleave=off;el.onpointermove=el.onpointerdown=e=>{const box=el.getBoundingClientRect(),x=(e.clientX-box.left)/(box.width/W),near=a.find(h=>Math.abs(px(h.i)-x)<Math.min(9,gap/3)),i=near?near.i:Math.max(0,Math.min(N-1,Math.round((x-L)/(W-L-R)*(N-1)))),d=dayOf(D.from,i);
+  tip.hidden=false;hair.style.display='';hair.setAttribute('x1',px(i));hair.setAttribute('x2',px(i));
+  tip.innerHTML=`<small>${d.getDate()} ${M_[d.getMonth()]}${near?', high point':''}</small><b>${$$(v[i])}</b>${near?.was?`<small>${against(near)}</small>`:''}`;
+  tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,px(i)+(px(i)>W*.6?-tip.offsetWidth-20:20)))+'px'}}
 /* charts, drawn at the size they're shown */
-function moneyPlots(M,fin){for(const el of document.querySelectorAll('[data-plot]')){const W=el.clientWidth;if(!W)continue;
+function moneyPlots(M,fin){for(const el of document.querySelectorAll('[data-plot]')){const W=el.clientWidth;if(!W)continue;if(el.dataset.plot==='cash'&&M.days){dayPlot(el,W,M.days);continue}
  const y=yearOf(M,fin),yr=el.dataset.plot==='year',tot=i=>sum(M.out.map(c=>c.m[i])),abc=k=>M_[Number(k.slice(5))-1];
  /* rows: name, this year (or the balance), last year. A month still to come has no figure for this year. */
  const rows=yr?[...Array(12)].map((_,i)=>{const n=y.s+i,now=n===y.now;return{k:abc(M.months[n-12]),so:now,a:n<=y.now?tot(n):null,b:now?sum(M.out.map(c=>c.p)):tot(n-12)}}):M.cash.map(c=>({k:abc(c.k),a:c.v}));
@@ -80,4 +105,4 @@ function moneyPlots(M,fin){for(const el of document.querySelectorAll('[data-plot
   tip.hidden=false;if(!yr){hair.style.display='';hair.setAttribute('x1',px(i));hair.setAttribute('x2',px(i))}
   tip.innerHTML=`<small>${r.k}${r.so?', to today’s date':''}</small>`+(yr?(r.a==null?'':`<span class="k1"><b>${$$(r.a)}</b> this year</span>`)+`<span class="k2"><b>${$$(r.b)}</b> last year</span>`:`<span class="k1"><b>${$$(r.a)}</b></span>`);
   tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,px(i)+(px(i)>W*.6?-tip.offsetWidth-20:20)))+'px'}}}
-if(typeof module!=="undefined")module.exports={moneySum,yearOf,going,period,byNow,shareDays,ruleWords};
+if(typeof module!=="undefined")module.exports={moneySum,yearOf,going,period,byNow,shareDays,ruleWords,highs};
