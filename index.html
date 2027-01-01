@@ -111,15 +111,13 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .key{display:flex;gap:18px;margin:0 0 6px;color:var(--soft)}.key span::before,.tip span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle;background:currentColor}.key .k1::before,.tip .k1::before{background:var(--less)}.key .k2::before,.tip .k2::before{background:var(--mute)}
 .plot{position:relative;touch-action:pan-y}.plot svg{display:block;overflow:visible}.plot text{fill:var(--soft);font-size:13px}.plot .f1,.plot circle{fill:var(--less)}.plot .f2{fill:var(--mute)}.plot .ln{fill:none;stroke:var(--less);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.plot circle{stroke:var(--card);stroke-width:2}.gr{stroke:var(--line)}.hair{stroke:var(--soft)}
 .tip{position:absolute;top:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;display:grid;gap:2px;white-space:nowrap;pointer-events:none}.tip b{color:inherit}
-.lm,.lines{list-style:none;margin:0;padding:0}.lm li{display:grid;grid-template-columns:minmax(90px,8.5em) 1fr 7em;gap:10px;align-items:center;min-height:38px}.lm b{text-align:end;white-space:nowrap}
-.dv{display:grid;grid-template-columns:1fr 1fr}.half{display:flex;height:18px}.half.l{justify-content:flex-end;border-inline-end:1px solid var(--soft)}
-.b-less{background:var(--less)}.b-more{background:var(--more)}.half i{height:18px}.half.l i{border-radius:4px 0 0 4px}.half.r i{border-radius:0 4px 4px 0}
+.bts,.lines{list-style:none;margin:0;padding:0}
+.two.first{margin:20px 0 32px}.spn{margin-top:18px}.two h4{font-size:17px;margin:18px 0 2px;color:var(--soft)}.bt{display:grid;gap:7px;padding:10px 0 12px;border-bottom:1px solid var(--line)}.bt>span:first-child,.bt small{display:flex;justify-content:space-between;gap:2px 14px;flex-wrap:wrap}.bt small{color:var(--soft);font-size:15px}
+.b-less{background:var(--less)}.b-more{background:var(--more)}
 .lines li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);min-height:46px;padding:4px 0}.lines small{display:block;color:var(--soft);font-size:14px}.lines+.sub{margin-top:10px}
-.tg summary{display:grid;gap:6px;margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--line);list-style:none}.tg summary::-webkit-details-marker{display:none}.tg summary>span:first-child,.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}.tg small{color:var(--soft);font-weight:400;font-size:15px}.tg .lines{padding:0 0 10px 14px}
+.goal>span:first-child{display:flex;justify-content:space-between;font-weight:400}
 .tr{position:relative;display:block;height:14px;border-radius:7px;background:var(--event)}.tr i{display:block;height:14px;border-radius:7px}.tr u{position:absolute;top:-4px;width:2px;height:22px;background:var(--ink)}.goal{padding:10px 0 14px;display:grid;gap:8px}
-.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.tbl th,.tbl td{text-align:end;padding:8px 6px;border-bottom:1px solid var(--line)}.tbl th:first-child,.tbl td:first-child{text-align:start}.tbl .g th{padding-top:18px;font-size:18px}
 .more{white-space:nowrap}
-@container app (max-width:599px){.lm li{grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0}.lm .dv{grid-row:2;grid-column:1/-1}}
 
 /* coming up, looking forward and goals */
 .b-go{background:var(--today)}.hd{font-size:22px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd+.sub{margin-top:-6px}
@@ -225,11 +223,6 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px
 <div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="i-close">Close</button><button class="pill main">Send</button></div></form><ul id="i-list"></ul></dialog>
 <dialog id="dayd" aria-labelledby="d-h"><h2 id="d-h"></h2><div id="d-list"></div><div class="row" style="justify-content:space-between"><button class="pill" id="d-close">Close</button><button class="pill main" id="d-add">Add something</button></div></dialog>
 <dialog id="pland" aria-labelledby="p-h"><h2 id="p-h"></h2><p id="p-when"></p><p id="p-notes"></p><div id="p-jobs"></div><form id="p-add"><label class="w">Add a job<input id="p-new" autocomplete="off" placeholder="Ben to order the cake by Friday"></label><button class="pill w">Add job</button></form><div class="row" style="justify-content:space-between;margin-top:16px"><button class="pill" id="p-edit">Change details</button><button class="pill main" id="p-close">Close</button></div></dialog>
-<dialog id="targd" aria-labelledby="t-h"><h2 id="t-h">Monthly targets</h2><form id="tf" method="dialog">
-<label class="w">Fixed<input id="t-Fixed" type="number" min="0" step="any" inputmode="decimal"></label>
-<label class="w">Essentials<input id="t-Essentials" type="number" min="0" step="any" inputmode="decimal"></label>
-<label class="w">Discretionary<input id="t-Discretionary" type="number" min="0" step="any" inputmode="decimal"></label>
-<div class="w row" style="justify-content:flex-end"><button type="button" class="pill" id="t-cancel">Cancel</button><button class="pill main">Save</button></div></form></dialog>
 <dialog id="goald" aria-labelledby="g-h"><h2 id="g-h"></h2><form id="gf" method="dialog">
 <label class="w">What are you aiming for?<input id="g-name" required maxlength="80"></label>
 <label>How you’ll track it<select id="g-kind"><option value="n">Count the times</option><option value="$">Money saved</option><option value="jobs">Finish a set of jobs</option></select></label>

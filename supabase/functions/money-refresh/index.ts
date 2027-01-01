@@ -1,5 +1,5 @@
 // Reads PocketSmith and keeps one small summary for the money page. Called only by our own database, a few times a day.
-import { firstMonth, summary } from './summary.js';
+import { payFrom, planFrom, plusDays, summary } from './summary.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const secret = (() => {
@@ -32,16 +32,16 @@ Deno.serve(async (req) => {
     try {
       const me = await (await get('/me')).json();
       const asof = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-      const [cats, accounts] = await Promise.all([get(`/users/${me.id}/categories`), get(`/users/${me.id}/transaction_accounts`)].map(async (p) => (await p).json()));
+      const [cats, accounts, events] = await Promise.all([get(`/users/${me.id}/categories`), get(`/users/${me.id}/transaction_accounts`), get(`/users/${me.id}/events?start_date=${planFrom(asof)}&end_date=${plusDays(asof, 14)}`)].map(async (p) => (await p).json()));
       const txs = [];
       for (let page = 1; page <= 40; page++) {
-        const r = await get(`/users/${me.id}/transactions?start_date=${firstMonth(asof)}-01&end_date=${asof}&per_page=1000&page=${page}`);
+        const r = await get(`/users/${me.id}/transactions?start_date=${payFrom(asof)}&end_date=${asof}&per_page=1000&page=${page}`);
         // keep only what the sums need
         for (const t of await r.json()) txs.push({ date: t.date, payee: t.payee, amount: t.amount, amount_in_base_currency: t.amount_in_base_currency, is_transfer: t.is_transfer, category: t.category && { id: t.category.id }, transaction_account: { id: t.transaction_account?.id } });
         if (!/rel="next"/.test(r.headers.get('link') || '')) break;
       }
       if (!txs.length) throw new Error('PocketSmith sent no payments.');
-      await rpc('money_save', { p_token, p_problem: null, p_summary: summary({ txs, cats, accounts, asof }) });
+      await rpc('money_save', { p_token, p_problem: null, p_summary: summary({ txs, cats, accounts, asof, events }) });
       return say(200, { ok: true, payments: txs.length });
     } catch (e) {
       const why = e instanceof Error ? e.message : 'Something went wrong.'; console.error(why);

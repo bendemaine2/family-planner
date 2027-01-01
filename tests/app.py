@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -367,9 +367,21 @@ def private(b):
     g = ready(open_page(b, before="self.__me='Bridget';")); g.tap('.jr .name:has-text("Sort January care")'); g.check('#e-only'); g.tap('#ed .main'); g.wait_for_timeout(100); assert next(r for r in rows(g, 'items') if r['title'] == 'Sort January care')['only_for'] == 'Bridget'
     g = ready(open_page(b, fake=FAKE.replace("self.__me||'Ben':", "null:"))); g.tap('.jr .name:has-text("Sort January care")'); assert not g.locator('#e-only').is_visible() and not g.problems, g.problems
 
+def spending(b):
+    g = ready(open_page(b)); tile = g.inner_text('section[aria-label="Money"]'); assert '2 running ahead' in tile and 'last year' not in tile, tile
+    g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
+    assert d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
+    assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
+    assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and 'Mortgage' not in n, n  # no budget: folded away
+    g.tap('section[aria-label="Non-discretionary"] summary'); n = g.inner_text('section[aria-label="Non-discretionary"]'); assert 'Mortgage' in n and '$300 more than last year by now' in n and 'No last year to compare' in n, n
+    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
+    g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
+    # a summary from before the budgets were read
+    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[['))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private]:
+    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
