@@ -23,7 +23,7 @@ const fields = {
   date: str, last_day: str, start: str, end: str, repeats: one('never', 'weekly', 'fortnightly', 'monthly', 'yearly', 'daily'),
   do_first: { type: 'boolean' }, big: { type: 'boolean' }, notes: str, check: str,
 };
-const SHOPS = ['Woolworths', 'Aldi', "Panetta's", 'Harris Farm', 'Health food store'];
+const SHOPS = ['Woolworths', 'Aldi', "Panetta's", 'Harris Farm', 'Health food store', 'Chemist Warehouse'];
 const SECTIONS = ['Fruit and veg', 'Bakery', 'Meat and fish', 'Dairy', 'Tins and jars', 'Sauces and oils', 'Spreads', 'Breakfast', 'Pantry', 'Tea and coffee', 'Chilled and frozen', 'Drinks', 'Baby', 'Household', 'Bathroom'];
 const schema = (withShops, talking) => { const f = { ...(talking ? { n: { type: 'integer' } } : {}), ...fields, ...(withShops ? { shop: one('', ...SHOPS), section: one('', ...SECTIONS), shop_named: { type: 'boolean' } } : {}) }, more = talking ? { remove: { type: 'array', items: { type: 'integer' } }, finished: { type: 'boolean' } } : {};
   return { type: 'object', additionalProperties: false, required: ['items', 'reply', ...Object.keys(more)],

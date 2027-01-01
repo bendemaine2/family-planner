@@ -1,7 +1,8 @@
 /* Checks everything that isn't on the page: node tests/logic.mjs */
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
-import { summary, firstMonth } from '../supabase/functions/money-refresh/summary.js';
+import { lookFrom, paymentsIn, places, wants } from '../supabase/functions/payments/list.js';
+import { summary, firstMonth, track, shareOut, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
 import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/functions/siri/talk.js';
@@ -26,6 +27,14 @@ assert.equal(read('Bridget to call the dentist tomorrow', T).who, 'Bridget');
 const names = l => l && l.map(x => x.name).join(), past = [{ name: 'Vanilla ice cream', shop: 'Woolworths', section: '', chosen: true }, { name: 'Milk', shop: 'Harris Farm', section: 'Dairy' }], at = n => shops.shopFor(n, past).shop;
 assert.equal(names(shops.shopping('milk, eggs and bread')), 'Milk,Eggs,Bread'); assert.equal(shops.shopping('Buy nappies on Wednesday'), null); assert.equal(shops.shopping('Tea party'), null);
 assert.deepEqual(['Chocolate ice cream', 'milk', 'Thickened cream', 'Birthday candles', 'Salmon'].map(at), ['Woolworths', 'Harris Farm', 'Aldi', 'Woolworths', 'Harris Farm']);
+assert.equal(read('Swim on sun', T).date, '2027-01-03'); assert.equal(read('Pack sun cream', T).date, '');
+{ const C = 'Chemist Warehouse', all = (l, shop) => l.forEach(n => assert.equal(at(n), shop, n));
+  all(['Wet wipes', 'Baby wipes', 'Nappy cream', "Kids' Panadol", 'Kids panadol', "Children's ibuprofen", 'Skin care', 'Moisturiser', 'Sun lotion', 'Sunscreen', 'Vitamins', 'Vitamin D', 'Hand cream'], C);
+  all(['Kitchen wipes', 'Hand soap', 'Shampoo', 'Dishwasher tablets', 'Olive oil', 'Sour candy'], 'Woolworths'); all(['Nappies', 'Formula', 'Thickened cream', 'Butter'], 'Aldi');
+  for (const t of ['wet wipes', 'nappy cream', 'kids panadol', 'sun lotion', 'vitamins', 'add wet wipes to the shopping list']) assert.deepEqual(shops.shopping(t)?.map(x => x.shop), [C], t);
+  assert.equal(names(shops.shopping('wet wipes, nappy cream, sun lotion and vitamins')), 'Wet wipes,Nappy cream,Sun lotion,Vitamins');
+  const moved = [{ name: 'Nappy cream', shop: 'Aldi', section: 'Baby', chosen: true }], put = n => shops.shopFor(n, moved).shop;
+  assert.deepEqual([put('Thickened cream'), put('Nappy cream'), shops.shopFor('Cream', [{ ...moved[0], shop: C }]).shop], ['Aldi', 'Aldi', 'Aldi'], 'nappy cream never moves the cooking kind') }
 
 /* kids.js: ages, birthdays and whose thing it is */
 const k = new Function(js_('words.js') + js_('kids.js') + ';return{age,birthday,named,kidsOf}')(), pair = [{ id: 'a', name: 'Robin', also: 'Rob, Bobbin' }, { id: 'b', name: 'Zoë', also: '' }];
@@ -39,6 +48,7 @@ const it = x => ({ type: 'event', title: 'dentist', amount: '', who: '', date: '
 assert.equal(one({}, 'dentist at 3').time, '15:00'); assert.equal(one({}, 'dentist on tuesday').time, '', 'a time nobody said is dropped');
 assert.equal(one({ date: '2027-02-31' }, '3').kind ?? one({ date: '2027-02-31' }, '3').type, 'job'); assert.equal(one({ date: '2026-12-01' }, '3').check, 'This day has already passed');
 assert.deepEqual(clean({ items: [it({ type: 'shopping', title: 'milk', shop: 'Nowhere', section: 'x', shop_named: true })] }, T).items[0], { type: 'shopping', title: 'Milk', amount: '', check: '', shop: 'Woolworths', section: '', named: false });
+assert.equal(clean({ items: [it({ type: 'shopping', title: 'wet wipes', shop: 'Chemist Warehouse', section: 'Baby' })] }, T).items[0].shop, 'Chemist Warehouse');
 assert(almanac(T).includes('Thu 2027-01-07')); assert(/"next Thursday" is 2027-01-07; "Thursday week" is 2027-01-07/.test(system(T, '', '', '')));
 await assert.rejects(ask({ text: 'x', today: T, key: 'k' }, async () => new Response('{"error":{"message":"Your credit balance is too low"}}', { status: 400 })), e => e.reason === 'credit');
 
@@ -58,6 +68,47 @@ assert.equal(firstMonth('2026-12-28'), '2025-01'); assert.equal(firstMonth('2027
 const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, title: 'Groceries', children: [] }] }, { id: 3, title: 'Discretionary', children: [] }], tx = (date, amount, id) => ({ date, amount, payee: 'Shop', category: id ? { id } : null, transaction_account: { id: 9 } });
 const m = summary({ txs: [tx('2026-12-02', -100, 2), tx('2026-12-03', 20, 2), tx('2026-11-05', 500), tx('2026-12-04', -30)], cats, accounts: [{ id: 9, current_balance: 1000 }], asof: '2026-12-29' }), g = m.out.find(c => c.name === 'Groceries');
 assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund comes off the spending'); assert.equal(m.in.m.at(-2), 500); assert.equal(m.out.find(c => c.name === 'Not sorted yet').m.at(-1), 30); assert.equal(m.cash.at(-2).v, 1110);
+/* each category against its budget and last year, over the period its budget is set to */
+{ const pays = [], sort = sorter(cats.concat({ id: 5, title: 'Fixed', children: [{ id: 6, title: 'Power', children: [] }] })), plan = (id, date, amount, repeat_type = 'monthly', repeat_interval = 1) => ({ category: { id }, date, amount: -amount, repeat_type, repeat_interval });
+  const pay = (name, group, date, out) => pays.push({ name, group, date, out }), go = (events, asof, rolls = {}) => Object.fromEntries(track({ spend: pays, events, sort, asof, rolls }).map(c => [c.name, c]));
+  for (let m = 1; m <= 12; m++) { const d = '2026-' + String(m).padStart(2, '0'); pay('Groceries', 'Essentials', d + '-05', 100); pay('Groceries', 'Essentials', d + '-20', 500); pay('Power', 'Fixed', d + '-01', 30) }
+  pay('Groceries', 'Essentials', '2027-01-04', 80); pay('Power', 'Fixed', '2026-12-31', 7);
+  let g = go([plan(2, '2027-01-01', 400)], '2027-01-10').Groceries;
+  assert.deepEqual([g.spent, g.then, g.budget, g.start, g.end], [80, 100, 400, '2027-01-01', '2027-01-31'], 'month to date, beside the average month last year to the same day');
+  assert.equal(go([plan(2, '2027-01-01', 400)], '2027-01-31').Groceries.then, 600, 'a short month counts whole, and never runs into the next');
+  g = go([plan(2, '2027-01-01', 900, 'monthly', 3)], '2027-02-10').Groceries; assert.deepEqual([g.n, g.end, g.then], [3, '2027-03-31', 700], 'every three months');
+  g = go([plan(2, '2027-01-01', 5000, 'yearly')], '2027-02-10').Groceries; assert.deepEqual([g.n, g.end, g.then], [12, '2027-12-31', 700]);
+  g = go([plan(2, '2026-12-20', 20, 'weekly'), plan(2, '2027-01-07', 150)], '2027-01-08').Groceries; assert.deepEqual([g.unit, g.budget, g.end], ['month', 150, '2027-02-06'], 'a new budget takes over from the old one');
+  const none = go([plan(2, '2027-01-01', 400, 'once')], '2027-01-10'); assert(!('budget' in none.Groceries) && none.Power.then === 30 && none.Power.spent === 0, 'no budget: this month, and no target');
+  /* a weekly budget that rolls: nothing from before its first week comes in */
+  pays.length = 0; for (const [d, n] of [['2026-12-22', 999], ['2026-12-29', 10], ['2027-01-05', 95], ['2027-01-12', 20]]) pay('Groceries', 'Essentials', d, n);
+  const weeks = [['2026-12-20', 120], ['2026-12-28', 50], ['2027-01-04', 50], ['2027-01-11', 50], ['2027-01-18', 50]].map(([d, n]) => plan(2, d, n, 'weekly')), at = (d, r = { Groceries: '2026-12-28' }) => { const c = go(weeks, d, r).Groceries; return [c.spent, c.set, c.carry, c.budget] };
+  assert.deepEqual([at('2027-01-01'), at('2027-01-04'), at('2027-01-13'), at('2027-01-13', {})], [[10, 50, 0, 50], [0, 50, 40, 90], [20, 50, -5, 45], [20, 50, 0, 50]], 'unspent adds, overspent comes off');
+  assert.deepEqual([payFrom('2029-03-01'), planFrom('2029-03-01')], ['2026-12-28', '2026-12-28'], 'always reaches back to where the rollover began');
+  const all = summary({ txs: [tx('2026-12-28', -30, 2)], cats, accounts: [], asof: '2027-01-02', events: [plan(3, '2027-01-01', 700, 'yearly')] }); assert.deepEqual(all.track.map(c => [c.name, c.budget]), [['Discretionary', 700]], 'a budget shows before anything is spent') }
+/* one payment shared over several weeks */
+{ const big = [{ payee: 'BULK SHOP 12', name: 'Groceries', group: 'Essentials', date: '2027-01-06', out: 140 }, { payee: 'Bulk shop', name: 'Groceries', group: 'Essentials', date: '2027-01-07', out: 140 }], rule = { payee: 'bulk shop', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 };
+  const l = shareOut(big, [rule]); assert.deepEqual([l.length, l.filter(x => x.shared).length, l[0].out, l[69].date], [71, 70, 2, '2027-03-14'], 'used once, so a second order the same counts whole');
+  assert.equal(Math.round(l.reduce((s, x) => s + x.out, 0)), 280, 'nothing lost'); for (const x of [{ amount: 141 }, { payee: 'other' }, { paid: '2027-02-04' }]) assert.equal(shareOut(big, [{ ...rule, ...x }]).length, 2);
+  const s = asof => summary({ txs: [{ ...tx('2027-01-06', -140, 2), payee: 'Bulk shop' }], cats, accounts: [], asof, spreads: [rule], events: [{ category: { id: 2 }, date: asof.slice(0, 8) + '01', amount: -100, repeat_type: 'monthly', repeat_interval: 1 }] }), t = a => { const c = s(a).track[0]; return [c.spent, c.later, c.until] };
+  assert.deepEqual([t('2027-01-10'), t('2027-01-31'), t('2027-02-28'), t('2027-03-31')], [[14, 126, '2027-03-14'], [56, 84, '2027-03-14'], [56, 28, '2027-03-14'], [28, undefined, undefined]], 'each month takes its share');
+  assert.equal(s('2027-01-31').out[0].m.at(-1), 140, 'the month totals still show what left the bank') }
+{ const { going, period, byNow } = new Function(js_('words.js') + js_('money.js') + ';return{going,period,byNow}')(), c = (spent, x = {}) => ({ spent, budget: 300, unit: 'month', n: 1, start: '2027-01-01', end: '2027-01-30', ...x });
+  assert.deepEqual([going(c(50), '2027-01-03'), going(c(31), '2027-01-03'), going(c(30), '2027-01-03'), going(c(70), '2027-01-03'), going(c(301), '2027-01-30'), going(c(300), '2027-01-30'), going(c(0, { budget: -5 }), '2027-01-03'), going(c(9, { budget: undefined }), '2027-01-03')], ['near', 'near', 'fine', 'ahead', 'over', 'fine', 'over', '']);
+  assert.deepEqual([byNow(c(0), '2027-01-10'), byNow(c(0), '2027-01-30'), byNow(c(0, { budget: -5 }), '2027-01-10')], [100, 300, 0], 'the share of the budget up to today');
+  assert.deepEqual([c(0, { end: '2027-01-31' }), c(0, { n: 3, end: '2027-03-31' }), c(0, { n: 12, end: '2027-12-31' }), c(0, { start: '2027-01-07', end: '2027-02-06' }), c(0, { unit: 'week', start: '2027-01-03', end: '2027-01-09' })].map(period), ['This month', 'These 3 months, to 31 March', 'This year', 'This month, to 6 February', 'This week, Sunday to Saturday']) }
+/* the payments under a category: the same ones its total is made of, dearest first */
+{ const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, title: 'Groceries', children: [{ id: 4, title: 'Market', children: [] }] }] }, { id: 3, title: 'Discretionary', children: [{ id: 5, title: 'Fun', children: [] }] }, { id: 7, title: 'Income and Transfers', children: [{ id: 8, title: 'Income', children: [] }, { id: 9, title: 'Transfers', is_transfer: true, children: [] }] }];
+  const T = (id, date, amount, cat, x = {}) => ({ ...tx(date, amount, cat), id, ...x }), rule = { payee: 'bulk', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 }, asof = '2027-01-10', start = '2027-01-01', spreads = [rule];
+  const txs = [T(1, '2027-01-02', -20, 2), T(2, '2027-01-03', -90.5, 4), T(3, '2027-01-05', 15, 2), T(4, '2026-12-31', -500, 2), T(5, '2027-01-06', -140, 2, { payee: 'Bulk shop' }), T(6, '2027-01-06', -70, 5), T(7, '2027-01-06', -33, 9), T(8, '2027-01-07', -12), T(9, '2027-01-07', 900), T(10, '2027-01-07', -44, 2, { is_transfer: true })];
+  const list = (name, group, x = {}) => paymentsIn({ txs, cats, name, group, start, asof, spreads, ...x }), g = list('Groceries', 'Essentials');
+  assert.deepEqual(g.map(p => [p.id, p.amount, p.counted]), [[5, 140, 14], [2, 90.5, undefined], [1, 20, undefined], [3, -15, undefined]]);
+  const t = summary({ txs, cats, accounts: [], asof, spreads }).track; for (const c of t) assert.equal(Math.round(list(c.name, c.group).reduce((s, p) => s + (p.counted ?? p.amount), 0)), c.spent, c.name); assert.equal(t.length, 3);
+  assert.deepEqual(list('Not sorted yet', 'Discretionary').map(p => [p.id, p.cat]), [[8, null]], 'money in with no category is not spending');
+  assert.deepEqual(list('Groceries', 'Essentials', { start: '2027-02-01', asof: '2027-02-28' }).map(p => [p.id, p.counted]), [[5, 56]], 'a shared payment shows in later months too'); assert.deepEqual([lookFrom('2027-02-01', spreads), lookFrom('2027-06-01', spreads)], ['2026-12-25', '2027-06-01']);
+  assert.deepEqual(places(cats).map(p => [p.id, p.name, p.group]), [[5, 'Fun', 'Discretionary'], [2, 'Groceries', 'Essentials'], [4, 'Market (Groceries)', 'Essentials']], 'no headings, income or transfers');
+  assert.deepEqual(wants({ move: { id: 5, to: 2 } }, asof), { move: { id: 5, to: 2 } }); assert(wants({ move: { id: 5, to: null } }, asof)); assert(wants({ name: 'Groceries', group: 'Essentials', start }, asof));
+  for (const bad of [null, {}, { move: { id: '5/../me', to: 2 } }, { move: { id: 5 } }, { name: 'x', group: 'y', start: '2027-01-11' }, { name: 'x', group: 'y', start: '2020-01-01' }, { name: 'x', group: 'y', start: '2027-01-01&x=1' }]) assert.equal(wants(bad, asof), null, JSON.stringify(bad)) }
 /* recipes */
 { const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,search,SHOPS,SECTIONS}')();
   assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1'], ['1kg', '500g'], ['600ml', '400ml']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1', '1.5kg', '1L']);
@@ -91,6 +142,21 @@ assert.match(speech(p1, { today: T, finished: true }), /All done\.$/); assert.eq
 assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversation/.test(system(T, '', '', '', null, [])));
 { let sent; await ask({ text: 'x', today: T, key: 'k', made: listed(made), shops: { rules: '', bought: [] } }, async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"items":[],"reply":"","remove":[2],"finished":true}' }] })) }).then(a => assert.deepEqual([a.remove, a.finished], [[2], true]));
   assert(sent.system.includes('"title":"Halva"') && sent.output_config.format.schema.required.includes('finished')) }
+/* shops.js: working out the usuals */
+{ const { isUsual } = new Function(js_('words.js') + js_('shops.js') + ';return{isUsual}')(), u = (days, x = {}) => isUsual({ usual: false, days, ...x }, T);
+  assert(u(['2026-12-05', '2026-12-12', '2026-12-26']) && !u(['2026-12-12', '2026-12-26']) && !u(['2026-12-24', '2026-12-26', '2026-12-28']), 'three times, over two weeks');
+  assert(!u(['2026-10-01', '2026-10-08', '2026-10-15']) && u(['2026-08-20', '2026-09-25', '2026-11-01']), 'weekly things drop off sooner than monthly ones');
+  assert(!u(['2026-12-05', '2026-12-12', '2026-12-26'], { notUsual: true }) && u([], { usual: true }) && !isUsual({}, T), 'what a person says wins') }
+/* kids.js: Mother's Day and Father's Day, in the UK and Australia */
+{ const { otherDays, easter } = new Function(js_('words.js') + js_('kids.js') + ';return{otherDays,easter}')(), on = t => Object.fromEntries(otherDays(t).map(x => [x.name.replace('’s Day', ''), x.next]));
+  assert.deepEqual([2024, 2025, 2026, 2027, 2038].map(easter), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']);
+  assert.deepEqual(on('2025-01-01'), { 'UK Mother': '2025-03-30', 'Australian Mother': '2025-05-11', 'UK Father': '2025-06-15', 'Australian Father': '2025-09-07' });
+  assert.equal(on('2026-03-15')['UK Mother'], '2026-03-15', 'still there on the day'); assert.equal(on('2026-03-16')['UK Mother'], '2027-03-07', 'then on to next year'); assert.equal(otherDays('2026-06-22')[0].name, 'Australian Father’s Day', 'soonest first') }
+/* kids.js: events they've added */
+{ const { occasions } = new Function(js_('words.js') + js_('kids.js') + ';return{occasions}')(), r = (id, name, on_date, yearly = false, ideas = '', only_for = null) => ({ id, name, on_date, yearly, ideas, only_for });
+  const l = occasions([r('a', 'Wedding', '2027-04-18', false, 'Vase'), r('a:Ben', '', null, false, 'Trip', 'Ben'), r('b', 'Gone', '2026-12-28'), r('c', 'Anniversary', '2019-12-28', true), r('d', 'Today', T), r('e', 'Someday', null), r('uk-fathers', '', null, false, 'Socks')], 'Ben', T), one = id => l.find(x => x.id === id);
+  assert.deepEqual(l.map(x => x.id), ['d', 'uk-mothers', 'a', 'au-mothers', 'uk-fathers', 'au-fathers', 'c', 'e']); assert.deepEqual([one('a').ideas, one('a').secret, one('uk-fathers').ideas, one('c').next], ['Vase', 'Trip', 'Socks', '2027-12-28']);
+  assert.equal(occasions([r('a:Ben', '', null, false, 'Trip', 'Ben')], 'Ben', T).length, 4, 'secret ideas alone never make an event') }
 /* kids.js: the birthdays list */
 { const { people, bornOn } = new Function(js_('words.js') + js_('kids.js') + ';return{people,bornOn}')();
   assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);
