@@ -132,7 +132,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
-- **Jobs that weren't done carry over** was built 2027-01-02 and waits for Ben's yes. It needs nothing in the database or functions, only `main`.
+- **Jobs that weren't done carry over** went live 2027-01-02. It needed nothing in the database or functions.
 - **Fruit and veg, then bakery, first on the shopping list** went live 2027-01-02.
 - **Private jobs and events, and no menu at the top**: went live 2027-01-01. Possible next: let the reader and Siri hear "just for me", and give the wall iPad its own sign-in so it shows only shared things.
 - **Chemist Warehouse** as a shop went live 2027-01-01.
