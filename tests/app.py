@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending', 'receipts')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending', 'receipts')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -112,6 +112,14 @@ def shops(b):
     if SHOTS: g.locator('.lists h3 >> text=Chemist Warehouse').scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/chemist.png')
     g.tap('[data-a=thing] >> text=Milk'); g.wait_for_selector('#shd[open]'); g.select_option('#s-shop', 'Chemist Warehouse')
 
+def order(b):
+    # fruit and veg, then bakery, come first: Panetta's leads the list, and they lead inside the other shops too
+    g = ready(open_page(b, fake=FAKE.replace("th('Wraps','Woolworths'", "th('Wraps','Aldi'"))); g.evaluate("self.__fn=()=>{throw 1};0"); add(g, 'sourdough, apples and carrots'); g.wait_for_timeout(150)
+    assert g.locator('section[aria-label=Shopping] .peek .t').all_inner_texts() == ['Apples', 'Bananas', 'Bread', 'Sourdough']
+    g.click('[data-a=page][data-d=shopping]'); assert g.locator('.lists h3').all_inner_texts()[:3] == ["Panetta's", 'Aldi', 'Woolworths']
+    assert g.locator('.lists > div >> nth=1 >> h4').all_inner_texts()[:4] == ['Fruit and veg', 'Bakery', 'Meat and fish', 'Dairy'] and fits(g) and not g.problems, g.problems
+    if SHOTS: g.evaluate("document.querySelector('#toast').style.display='none'"); g.set_viewport_size(dict(width=390, height=1250)); g.screenshot(path=f'{SHOTS}/order.png')
+
 def microphone(b):
     g = ready(open_page(b)); g.evaluate("__ear='dead'"); g.tap('#mic'); g.wait_for_timeout(3800); assert 'keyboard' in g.inner_text('#read')
     g.evaluate('document.activeElement.blur()'); g.tap('#mic'); assert cursor(g) == 'q' and g.get_attribute('#mic', 'aria-pressed') == 'false'
@@ -143,8 +151,12 @@ def meals(b):
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
     # a dinner for a day, from the list, typed, and from the recipe itself
     g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
-    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
-    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#o-close')
+    # picking a recipe asks what it needs straight away. "Not now" keeps the dinner
+    assert is_open(g, 'needd') and g.inner_text('#n-for') == 'Salmon and greens is on for tomorrow. Tick what to add to the shopping list.' and g.is_disabled('#n-save'); g.click('#n-list .name:has-text("Broccoli")'); snap('picked'); g.click('#n-save'); g.wait_for_timeout(100)
+    assert amount('Broccoli') == ('1 head', "Panetta's") and not is_open(g, 'needd')
+    g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'needd')  # the same one again doesn't ask twice
+    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80); assert not is_open(g, 'needd')
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); assert is_open(g, 'needd') and not is_open(g, 'cookd'); g.click('#n-close'); assert 'Lentil soup' in g.inner_text('#toast')
     assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
     g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#o-close')
     # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
@@ -370,6 +382,13 @@ def private(b):
 def spending(b):
     g = ready(open_page(b)); tile = g.inner_text('section[aria-label="Money"]'); assert '2 running ahead' in tile and 'last year' not in tile, tile
     g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
+    m = g.inner_text('.money'); assert m.index('In the bank') < m.index('The last high point was') < m.index('$125,700 spent since 1 January') < m.index('budgets are running ahead') and m.count('In the bank') == 1, m[:900]
+    assert '$2,720 less than last year and $6,400 more than the year before' in ' '.join(g.inner_text('.sofar').split()) and g.locator('.sofar li').count() == 3, g.inner_text('.sofar')
+    dots = g.locator('.plot .top').count(); assert dots in (12, 13) and g.locator('.bank details li').count() == dots and 'than' in g.inner_text('.high')
+    box = g.locator('.plot .top').nth(5).bounding_box(); g.mouse.move(box['x'] + 5, box['y'] + 5); assert 'high point' in g.inner_text('.bank .tip') and 'than' in g.inner_text('.bank .tip'), g.inner_text('.bank .tip'); g.mouse.move(5, 5)
+    assert g.evaluate("(()=>{const b=document.querySelector('.bank svg').getBoundingClientRect(),t=[...document.querySelectorAll('.bank svg text')].map(e=>e.getBoundingClientRect());return t.every(r=>r.left>=b.left-1&&r.right<=b.right+1)&&t.every((r,i)=>t.every((q,j)=>i>=j||r.right<=q.left||q.right<=r.left||r.bottom<=q.top+4||q.bottom<=r.top+4))})()")
+    if SHOTS: g.screenshot(path=f'{SHOTS}/money-top.png', full_page=True)
+    g.tap('[data-a=july][data-d="1"]'); g.wait_for_timeout(60); assert '$61,200 spent since 1 July' in g.inner_text('.sofar'); g.tap('[data-a=july][data-d=""]'); g.wait_for_timeout(60)
     assert 'This week, Monday to Sunday' in d and d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
     assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
     assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
@@ -377,7 +396,7 @@ def spending(b):
     assert g.locator('section[aria-label="Non-discretionary"] .pr').count() == 4 and 'Budget to today' not in n[n.index('No budget set'):], n
     assert '$90 more to count, shared out to 14 February' in n and n.count('more to count') == 1, n
     assert 'Mortgage' in n and 'Last year by now: $4,200' in n and '$300 more' in n and '$130 less' in n, n
-    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
+    assert '2 of your 8 budgets are running ahead' in g.inner_text('.say >> nth=1') and g.locator('text=Set targets').count() == 0 and fits(g)
     g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
     # tap a category for its payments, dearest first, and move one
     g.evaluate("""()=>{const all=[{id:71,payee:'Corner Market',date:'2027-01-03',amount:212.4,cat:2},{id:72,payee:'Bulk Foods Made-up',date:'2027-01-02',amount:120,cat:2,counted:30,over:{id:9,n:4,unit:'week'}},{id:73,payee:'Toy <b>Shop</b>',date:'2027-01-04',amount:45.5,cat:2},{id:74,payee:'Corner Market',date:'2027-01-05',amount:-8,cat:2}];self.__asked=[];
@@ -406,10 +425,10 @@ def spending(b):
     g.fill('#a-words', 'x'); g.tap('#a-save'); assert 'Type a few letters' in g.inner_text('#a-bad'); g.fill('#a-words', 'Corner'); g.tap('#a-save'); g.wait_for_timeout(80); assert g.evaluate('__asked.filter(b=>b.move).at(-1).move.rule') == 'Corner' and 'Later ones will go there too' in g.inner_text('#toast'); undo(); assert got.count() == 4 and 'rule is still in PocketSmith' in g.inner_text('#toast')
     g.evaluate("self.__rule={is:'taken',words:'CORNER <MARKET>',name:'Household'}"); got.nth(0).tap(); g.wait_for_timeout(60); g.select_option('#a-to', label='Gifts'); g.tap('#a-rule'); g.tap('#a-save'); g.wait_for_timeout(80)
     assert '“CORNER <MARKET>”, that sends these to Household' in g.inner_text('#payd') and not g.is_visible('#a-save') and not g.is_visible('#a-to') and g.inner_text('#a-close') == 'Close'; g.tap('#a-close'); undo(); assert got.count() == 4
-    g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall')
+    g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall'); SHOTS and g.screenshot(path=f'{SHOTS}/money-top-wall.png', full_page=True)
     row.click(); g.wait_for_timeout(40); assert g.locator('.pays:not(.rl)').count() == 0 and not g.problems, g.problems
     # a summary from before the budgets were read
-    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[['))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and not g.problems, g.problems
+    g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[[').replace(' days:', ' oldDays:').replace(' sofar:', ' oldSofar:'))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and g.locator('[data-plot=cash] .ln').count() == 1 and 'the year before' not in g.inner_text('.sofar') and not g.problems, g.problems
 
 def receipts(b):
     g = ready(open_page(b)); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_selector('.bought .bts'); sec, lst = g.locator('section[aria-label="What you bought"]'), g.locator('section[aria-label="Receipts"]')
@@ -442,7 +461,7 @@ def receipts(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending, receipts]:
+    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending, receipts]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
