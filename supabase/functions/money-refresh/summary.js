@@ -32,6 +32,7 @@ export function sorter(cats) {
 
 /* A payment Ben or Bridget want shared over several weeks or months counts a little each day instead of all at once.
    It's found by its id, or else by name, amount and rough date, so it still matches once the bank finalises it. Each one is used once. */
+export const endOf = x => x.end || plusDays(x.start, x.weeks * 7 - 1); // the database didn't send the last day before 019
 export function shareOut(spend, spreads) {
   const mine = new Map(), fits = (s, x) => (s.payee || '').toLowerCase().includes(x.payee.toLowerCase()) && Math.abs(s.out - x.amount) < .005 && Math.abs(utc(s.date) - utc(x.paid)) <= 10 * 864e5;
   for (const x of spreads) { const s = x.tx && spend.find(s => s.id === x.tx); if (s) mine.set(s, x) }
@@ -39,7 +40,7 @@ export function shareOut(spend, spreads) {
   for (const x of spreads) { const s = !used.has(x) && spend.find(s => !mine.has(s) && fits(s, x)); if (s) mine.set(s, x) }
   return spend.flatMap(s => {
     const x = mine.get(s); if (!x) return [s];
-    const days = (utc(x.end) - utc(x.start)) / 864e5 + 1;
+    const days = (utc(endOf(x)) - utc(x.start)) / 864e5 + 1;
     return Array.from({ length: days }, (_, d) => ({ ...s, date: plusDays(x.start, d), out: s.out / days, shared: x }));
   });
 }
