@@ -370,7 +370,7 @@ def private(b):
 def spending(b):
     g = ready(open_page(b)); tile = g.inner_text('section[aria-label="Money"]'); assert '2 running ahead' in tile and 'last year' not in tile, tile
     g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
-    assert d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
+    assert 'This week, Monday to Sunday' in d and d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
     assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
     assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
     assert d.count('On track') == 3 and d.count('A little ahead') == 1 and d.count('Over budget') == 1 and 'Budget to today: $33' in d, d  # two days into a week

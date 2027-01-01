@@ -25,7 +25,7 @@ function moneyTile(M,hidden,fin){if(hidden)return'<p class="empty">Amounts are h
 /* spending against budget and last year, each category over the period its budget is set to */
 const names=a=>{const n=a.map((c,i)=>i?low(c.name):c.name);return list(n.length>3?[...n.slice(0,2),n.length-2+' more']:n)};
 function period(c){const a=day(c.start),b=day(c.end),d=b.getDate()+' '+M_[b.getMonth()],wk=c.unit==='week',plain=a.getDate()===1&&(c.n===1||c.n===12&&!a.getMonth());
- return(wk?c.n===1?'This week':`These ${c.n} weeks`:c.n===1?'This month':c.n===12?'This year':`These ${c.n} months`)+(wk&&c.n===1?', to '+b.toLocaleDateString('en-AU',{weekday:'long'}):plain?'':', to '+d)}
+ return(wk?c.n===1?'This week':`These ${c.n} weeks`:c.n===1?'This month':c.n===12?'This year':`These ${c.n} months`)+(wk&&c.n===1?', '+[a,b].map(d=>d.toLocaleDateString('en-AU',{weekday:'long'})).join(' to '):plain?'':', to '+d)}
 const versus=c=>c.then===null?'No last year to compare':Math.abs(c.spent-c.then)<1?'Same as last year by now':`${$$(Math.abs(c.spent-c.then))} ${c.spent<c.then?'less':'more'} than last year by now`;
 /* the budget's share up to today: a third of the way through the month, a third of the budget */
 const byNow=(c,asof)=>Math.max(c.budget,0)*gone(c,asof);
