@@ -42,11 +42,12 @@ Deno.serve(async (req) => {
       const me = await (await get('/me')).json();
       const asof = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
       const [cats, accounts] = await Promise.all([get(`/users/${me.id}/categories`), get(`/users/${me.id}/transaction_accounts`)].map(async (p) => (await p).json()));
+      const spreads = (await rpc('money_spreads', { p_token })) || [];
       const events = await all(`/users/${me.id}/events?start_date=${planFrom(asof)}&end_date=${plusDays(asof, 14)}`);
       // keep only what the sums need
       const txs = (await all(`/users/${me.id}/transactions?start_date=${payFrom(asof)}&end_date=${asof}`)).map((t) => ({ date: t.date, payee: t.payee, amount: t.amount, amount_in_base_currency: t.amount_in_base_currency, is_transfer: t.is_transfer, category: t.category && { id: t.category.id }, transaction_account: { id: t.transaction_account?.id } }));
       if (!txs.length) throw new Error('PocketSmith sent no payments.');
-      await rpc('money_save', { p_token, p_problem: null, p_summary: summary({ txs, cats, accounts, asof, events }) });
+      await rpc('money_save', { p_token, p_problem: null, p_summary: summary({ txs, cats, accounts, asof, events, spreads }) });
       return say(200, { ok: true, payments: txs.length, budgets: events.length });
     } catch (e) {
       const why = e instanceof Error ? e.message : 'Something went wrong.'; console.error(why);

@@ -375,6 +375,7 @@ def spending(b):
     assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
     assert d.count('On track') == 3 and d.count('A little ahead') == 1 and d.count('Over budget') == 1 and 'Budget to today: $33' in d, d  # two days into a week
     assert g.locator('section[aria-label="Non-discretionary"] .pr').count() == 4 and 'Budget to today' not in n[n.index('No budget set'):], n
+    assert '$90 more to count, shared out to 14 February' in n and n.count('more to count') == 1, n
     assert 'Mortgage' in n and 'Last year by now: $4,200' in n and '$300 more' in n and '$130 less' in n, n
     assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
     g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')

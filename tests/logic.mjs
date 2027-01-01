@@ -1,7 +1,7 @@
 /* Checks everything that isn't on the page: node tests/logic.mjs */
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
-import { summary, firstMonth, track, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
+import { summary, firstMonth, track, shareOut, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
 import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/functions/siri/talk.js';
@@ -85,6 +85,13 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
   assert.deepEqual([at('2027-01-01'), at('2027-01-04'), at('2027-01-13'), at('2027-01-13', {})], [[10, 50, 0, 50], [0, 50, 40, 90], [20, 50, -5, 45], [20, 50, 0, 50]], 'unspent adds, overspent comes off');
   assert.deepEqual([payFrom('2029-03-01'), planFrom('2029-03-01')], ['2026-12-28', '2026-12-28'], 'always reaches back to where the rollover began');
   const all = summary({ txs: [tx('2026-12-28', -30, 2)], cats, accounts: [], asof: '2027-01-02', events: [plan(3, '2027-01-01', 700, 'yearly')] }); assert.deepEqual(all.track.map(c => [c.name, c.budget]), [['Discretionary', 700]], 'a budget shows before anything is spent') }
+/* one payment shared over several weeks */
+{ const big = [{ payee: 'BULK SHOP 12', name: 'Groceries', group: 'Essentials', date: '2027-01-06', out: 140 }, { payee: 'Bulk shop', name: 'Groceries', group: 'Essentials', date: '2027-01-07', out: 140 }], rule = { payee: 'bulk shop', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 };
+  const l = shareOut(big, [rule]); assert.deepEqual([l.length, l.filter(x => x.shared).length, l[0].out, l[69].date], [71, 70, 2, '2027-03-14'], 'used once, so a second order the same counts whole');
+  assert.equal(Math.round(l.reduce((s, x) => s + x.out, 0)), 280, 'nothing lost'); for (const x of [{ amount: 141 }, { payee: 'other' }, { paid: '2027-02-04' }]) assert.equal(shareOut(big, [{ ...rule, ...x }]).length, 2);
+  const s = asof => summary({ txs: [{ ...tx('2027-01-06', -140, 2), payee: 'Bulk shop' }], cats, accounts: [], asof, spreads: [rule], events: [{ category: { id: 2 }, date: asof.slice(0, 8) + '01', amount: -100, repeat_type: 'monthly', repeat_interval: 1 }] }), t = a => { const c = s(a).track[0]; return [c.spent, c.later, c.until] };
+  assert.deepEqual([t('2027-01-10'), t('2027-01-31'), t('2027-02-28'), t('2027-03-31')], [[14, 126, '2027-03-14'], [56, 84, '2027-03-14'], [56, 28, '2027-03-14'], [28, undefined, undefined]], 'each month takes its share');
+  assert.equal(s('2027-01-31').out[0].m.at(-1), 140, 'the month totals still show what left the bank') }
 { const { going, period, byNow } = new Function(js_('words.js') + js_('money.js') + ';return{going,period,byNow}')(), c = (spent, x = {}) => ({ spent, budget: 300, unit: 'month', n: 1, start: '2027-01-01', end: '2027-01-30', ...x });
   assert.deepEqual([going(c(50), '2027-01-03'), going(c(31), '2027-01-03'), going(c(30), '2027-01-03'), going(c(70), '2027-01-03'), going(c(301), '2027-01-30'), going(c(300), '2027-01-30'), going(c(0, { budget: -5 }), '2027-01-03'), going(c(9, { budget: undefined }), '2027-01-03')], ['near', 'near', 'fine', 'ahead', 'over', 'fine', 'over', '']);
   assert.deepEqual([byNow(c(0), '2027-01-10'), byNow(c(0), '2027-01-30'), byNow(c(0, { budget: -5 }), '2027-01-10')], [100, 300, 0], 'the share of the budget up to today');

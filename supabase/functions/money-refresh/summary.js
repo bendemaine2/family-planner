@@ -30,6 +30,18 @@ export function sorter(cats) {
   walk(cats); return map;
 }
 
+/* A payment Ben or Bridget want shared over several weeks counts a little each day instead of all at once.
+   It's found by name, amount and rough date, so it still matches once the bank finalises it. Each one is used once. */
+export function shareOut(spend, spreads) {
+  const left = [...spreads];
+  return spend.flatMap(s => {
+    const i = left.findIndex(x => (s.payee || '').toLowerCase().includes(x.payee.toLowerCase()) && Math.abs(s.out - x.amount) < .005 && Math.abs(utc(s.date) - utc(x.paid)) <= 10 * 864e5);
+    if (i < 0) return [s];
+    const [x] = left.splice(i, 1), days = x.weeks * 7;
+    return Array.from({ length: days }, (_, d) => ({ ...s, date: plusDays(x.start, d), out: s.out / days, shared: true }));
+  });
+}
+
 /* How each category is going over the period its PocketSmith budget is set to (a month if it has none):
    spent so far, the budget, and the average of last year's periods up to this same point.
    The set amounts are used, not PocketSmith's own carry-over, which drags in overspending from before the budgets were agreed. */
@@ -51,6 +63,7 @@ export function track({ spend, events, sort, asof, rolls = ROLLS }) {
     const toHere = s => paid(s, [plusDays(s, gone), plusDays(step(s, unit, n), -1)].sort()[0]), before = [];
     for (let i = 1, s; (s = step(start, unit, -n * i)) >= lastYear + '-01-01'; i++) if (s.startsWith(lastYear)) before.push(toHere(s));
     const o = { name, group, unit, n, start, end, spent: r(paid(start, asof)), then: before.length ? r(before.reduce((a, b) => a + b, 0) / before.length) : null };
+    const rest = pays.filter(t => t.shared && t.date > asof); if (rest.length) { o.later = r(rest.reduce((s, t) => s + t.out, 0)); o.until = rest.map(t => t.date).sort().at(-1) }
     if (!set) return o;
     /* what was set less what was spent, for each week since the rollover began */
     const from = rolls[name], amount = (a, b) => plans.reduce((s, x) => x.date >= a && x.date <= b ? s + x.amount : s, 0);
@@ -81,7 +94,7 @@ export function bills(spend, asof) {
   return out.sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 12);
 }
 
-export function summary({ txs, cats, accounts, asof, events = [] }) {
+export function summary({ txs, cats, accounts, asof, events = [], spreads = [] }) {
   const sort = sorter(cats), start = firstMonth(asof), now = asof.slice(0, 7), months = [];
   for (let m = start; m <= now; m = plusMonths(m, 1)) months.push(m);
   const n = months.length, at = new Map(months.map((m, i) => [m, i])), blank = () => ({ m: Array(n).fill(0), p: 0 });
@@ -92,7 +105,7 @@ export function summary({ txs, cats, accounts, asof, events = [] }) {
     if (t.is_transfer || c?.kind === 'skip' || c?.kind === 'other') continue;
     const early = t.date.slice(0, 7) === lastYear && +t.date.slice(8) <= dom;
     if (c?.kind === 'in' || !c && amount > 0) { if (i === undefined) continue; inn.m[i] += amount; if (early) inn.p += amount; continue }
-    const w = c || LOOSE; spend.push({ name: w.name, group: w.group, date: t.date, out: -amount }); if (i === undefined) continue;
+    const w = c || LOOSE; spend.push({ name: w.name, group: w.group, date: t.date, out: -amount, payee: t.payee }); if (i === undefined) continue;
     const key = w.group + '|' + w.name;
     if (!out.has(key)) out.set(key, { name: w.name, group: w.group, ...blank() });
     const o = out.get(key); o.m[i] -= amount; if (early) o.p -= amount;
@@ -105,6 +118,6 @@ export function summary({ txs, cats, accounts, asof, events = [] }) {
   const cash = [{ k: now, v: today }];
   for (let i = 0, m = now, v = today; i < 12; i++) { v -= after.get(m) || 0; m = plusMonths(m, -1); cash.unshift({ k: m, v }) }
   const r = Math.round, tidyRow = o => ({ ...o, m: o.m.map(r), p: r(o.p) });
-  return { asof, months, cash: cash.map(c => ({ ...c, v: r(c.v) })), in: tidyRow(inn), bills: bills(fixed, asof), track: track({ spend, events, sort, asof }),
+  return { asof, months, cash: cash.map(c => ({ ...c, v: r(c.v) })), in: tidyRow(inn), bills: bills(fixed, asof), track: track({ spend: shareOut(spend, spreads), events, sort, asof }),
     out: [...out.values()].map(tidyRow).filter(o => o.m.some(Boolean)).sort((a, b) => a.name.localeCompare(b.name)) };
 }
