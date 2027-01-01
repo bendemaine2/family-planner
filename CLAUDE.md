@@ -17,7 +17,7 @@ No build step: plain HTML and JavaScript, served as is.
 |---|---|
 | `index.html` | styles, sign-in, the add bar and every pop-up box |
 | `app.js` | pages, saving, loading, microphone, the "Is this right?" screen |
-| `words.js` | simple rules for reading a sentence; `on(item, day)` says if a repeating item falls on a day |
+| `words.js` | simple rules for reading a sentence; `on(item, day)` says if a repeating item falls on a day, `missed()` if a job is late |
 | `shops.js` | shops, sections, and which shop a thing goes to |
 | `meals.js` | recipe lines, adding amounts up, and what a few recipes need between them |
 | `money.js` | the money page, drawn from one summary |
@@ -78,6 +78,8 @@ No build step: plain HTML and JavaScript, served as is.
 
 **Event or job:** one tick box at the top of the change box, "It's a job, to tick off when it's done" (it replaced the Kind menu). Turning an event into a job keeps the day, time, person, notes and repeats, takes it out of Coming up and Looking forward and off the Google calendar, and one over several days becomes a job on its first day. Undo, or unticking, puts it back; only undo also brings back the last day and the two lists.
 
+**Jobs that weren't done carry over:** a job not ticked on its day shows on today, first, saying "Was due Mon 28 Dec", until it's ticked. Nothing in the database changes: `missed()` and `falls()` in `words.js` work it out, so the job keeps the day it was for, and Siri and the reader aren't involved. It leaves its old day on the calendar. A one-off ticked late then sits on the day it was done. A repeating job carries its latest time only, and stops when it's ticked, skipped or comes round again, so a daily job never doubles; ticking it counts for the day it was for, so it leaves today. Events never carry over.
+
 **Order of the shopping list:** shops in the order of `SHOPS`, then parts of the shop in the order of `SECTIONS`, both in `shops.js`. Ben wants fruit and veg first, then bakery, as you meet them walking in. That's why Panetta's, where most of them come from, leads.
 
 **Choosing a shop:** the shop they named, then where that thing went before, then Claude (which sees past choices), then the rules in `shops.js`, then Woolworths. `chosen` marks shops a person picked.
@@ -130,6 +132,7 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 - Tiles hide what overflows, so a broken layout can look fine by page width alone. The tests check each tile.
 
 ## Next, roughly in order
+- **Jobs that weren't done carry over** was built 2027-01-02 and waits for Ben's yes. It needs nothing in the database or functions, only `main`.
 - **Fruit and veg, then bakery, first on the shopping list** went live 2027-01-02.
 - **Private jobs and events, and no menu at the top**: went live 2027-01-01. Possible next: let the reader and Siri hear "just for me", and give the wall iPad its own sign-in so it shows only shared things.
 - **Chemist Warehouse** as a shop went live 2027-01-01.

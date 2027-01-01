@@ -8,14 +8,14 @@ const PAGES={home:'',calendar:'Calendar',jobs:'Jobs',shopping:'Shopping',meals:'
 /* only: a private event or job, holding the name of the one person who can see it. The database never sends it to the other sign-in. */
 const ONLY='Only you',LOCK='<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const isDone=(i,k)=>i.rep?(i.doneOn||[]).includes(k):!!i.done;
-const at=k=>items.filter(i=>on(i,k)).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title));
+const late=(i,k)=>k===today?missed(i,today):'',at=k=>items.filter(i=>falls(i,k,today)).sort((a,b)=>!!late(b,k)-!!late(a,k)||((a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.title.localeCompare(b.title)));
 const time=i=>i.time?clock(i.time)+(i.end?' to '+clock(i.end):''):'';
 const btn=(a,d,text,cls='pill',more='')=>`<button class="${cls}" data-a="${a}" data-d="${E(d)}" ${more}>${text}</button>`;
 const OPEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
 const tile=(name,title,right,body)=>`<section class="tile" aria-label="${title}"><div class="top"><h2>${page==='home'&&name?btn('page',name,title+OPEN,''):title}</h2>${right}</div>${body}</section>`;
 
 /* calendar */
-function card(i,k){const w=who(i.who),d=i.kind==='job'&&isDone(i,k),sub=[E(time(i)),i.only?`<b>${LOCK}${ONLY}</b>`:w?`<b>${w}</b>`:i.kind==='job'?'Who?':''].filter(Boolean).join(' · ');
+function card(i,k){const was=late(i,k);k=was||k;const w=who(i.who),d=i.kind==='job'&&isDone(i,k),sub=[was?`<span class="late">Was due ${nice(was,today)}</span>`:E(time(i)),i.only?`<b>${LOCK}${ONLY}</b>`:w?`<b>${w}</b>`:i.kind==='job'?'Who?':''].filter(Boolean).join(' · ');
  return`<div class="it ${i.kind==='job'?'job':''} ${special(i)?'big':''} ${w} ${d?'done':''}">${i.kind==='job'?`<button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button>`:''}<button data-a="open" data-i="${E(i.id)}" data-d="${k}">${sub?`<small>${sub}</small>`:''}<span class="t">${E(i.title)}</span></button></div>`}
 const full=k=>{const d=day(k);return D[d.getDay()]+' '+d.getDate()+' '+M[d.getMonth()]};
 function week(){let h='';for(let n=0;n<7;n++){const k=plus(start,n),d=day(k);h+=`<div class="day ${k===today?'now':''}"><button data-a="day" data-d="${k}" aria-label="${full(k)}"><span>${k===today?'Today':D[d.getDay()].slice(0,3)}</span><span class="num">${d.getDate()}</span></button><div class="things">${at(k).map(i=>card(i,k)).join('')}</div></div>`}
@@ -56,7 +56,7 @@ function looking(){const all=chosen('big'),dated=all.filter(x=>x[1]),some=all.fi
 const child=()=>[...own,...kids].find(c=>c.id===kid)||kids[0],short=k=>(d=>d.getDate()+' '+M[d.getMonth()].slice(0,3)+(k.slice(0,4)===today.slice(0,4)?'':' '+d.getFullYear()))(day(k));
 const about=c=>{const its=items.filter(i=>kidsOf(i,kids).includes(c.id)),ev=its.filter(i=>i.kind==='event'),ids=new Set(ev.map(i=>i.id)),often=i=>['1','7','14'].includes(i.rep),next=i=>i.date&&!i.rep&&i.date<today&&i.until>=today?today:nextOf(i),up=(a,b)=>(a[1]||'9')<(b[1]||'9')?-1:1;
  return{events:ev.filter(i=>!often(i)&&(special(i)||i.date)).map(i=>[i,next(i)]).filter(([i,k])=>k?gap(today,k)<366:!i.date).sort(up),often:ev.filter(often).map(i=>[i,nextOf(i)]).filter(x=>x[1]).sort(up),
-  jobs:items.filter(i=>i.kind==='job'&&(i.rep||!i.done)&&(its.includes(i)||ids.has(i.part))).map(i=>[i,nextOf(i)]).sort(up)}};
+  jobs:items.filter(i=>i.kind==='job'&&(i.rep||!i.done)&&(its.includes(i)||ids.has(i.part))).map(i=>[i,dueOf(i)]).sort(up)}};
 const cake=c=>{const b=birthday(c.born,today);return b&&{...b,ev:items.find(i=>i.kind==='event'&&/birthday/i.test(i.title)&&kidsOf(i,kids).includes(c.id)&&nextOf(i)&&Math.abs(gap(b.date,nextOf(i)))<=30)}};
 const routine=([i,k])=>`<li><button data-a="open" data-i="${E(i.id)}" data-d="${k}">${E(i.title)}<small>${i.rep==='1'?'Every day':'Every '+(i.rep==='14'?'second ':'')+D[day(i.date).getDay()]}${i.time?', '+time(i):''}${i.date>today?' · starts '+short(i.date):''}</small></button></li>`;
 const eventRow=([i,k])=>{const[d,n]=tally(i.id);return`<li><button data-a="${special(i)?'plan':'open'}" data-i="${E(i.id)}" data-d="${k}">${E(i.title)}<small>${k?span(i,k)+(k===today?' · today':gap(today,k)===1?' · tomorrow':' · in '+far(k)):'No date yet'}${n?` · ${d} of ${n} jobs done`:special(i)?' · nothing planned yet':''}</small></button></li>`};
@@ -98,9 +98,11 @@ function goalPage(){const l=goals,sets=[['The whole family',l.filter(g=>!who(g.w
 
 /* jobs */
 function nextOf(i,from=today){if(!i.rep)return i.kind==='event'&&i.date<from?'':i.date;for(let n=0,k=i.date>from?i.date:from;n<800;n++,k=plus(k,1))if(on(i,k)&&!isDone(i,k))return k;return''}
+/* a job's day on the lists: the one it missed, or else its next */
+const dueOf=i=>missed(i,today)||nextOf(i);
 function line(i,k){const w=who(i.who),d=isDone(i,k),late=k&&k<today&&!d,sub=k?(late?'Was due '+nice(k,today):nice(k,today)[0].toUpperCase()+nice(k,today).slice(1))+(i.time?', '+clock(i.time):''):'';
  return`<div class="jr ${d?'done':''}"><button class="tick" data-a="tick" data-i="${E(i.id)}" data-d="${k||''}" aria-pressed="${d}" aria-label="Done: ${E(i.title)}"><i></i></button><button class="name" data-a="open" data-i="${E(i.id)}" data-d="${k||''}"><span class="t">${E(i.title)}</span>${sub?`<small${late?' style="color:var(--warn)"':''}>${E(sub)}</small>`:''}</button>${i.only?`<span class="who only">${LOCK}${ONLY}</span>`:`<button class="who ${w||'none'}" data-a="who" data-i="${E(i.id)}" aria-label="${E(i.title)}: ${w||'nobody yet'}. Change who">${w||'Who?'}</button>`}</div>`}
-function jobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='job'&&(i.rep||!i.done)){const k=nextOf(i);g[i.first||(k&&k<=today)?'a':!k?'d':gap(today,k)<7?'b':'c'].push([i,k])}
+function jobs(){const g={a:[],b:[],c:[],d:[]};for(const i of items)if(i.kind==='job'&&(i.rep||!i.done)){const k=dueOf(i);g[i.first||(k&&k<=today)?'a':!k?'d':gap(today,k)<7?'b':'c'].push([i,k])}
  for(const a of Object.values(g))a.sort((x,y)=>(x[1]||'9')<(y[1]||'9')?-1:1);
  const all=[['Do first',g.a,'hot'],['This week',g.b,''],['Later',g.c,''],['No day yet',g.d,'']],count=all.reduce((n,x)=>n+x[1].length,0),none=`<p class="empty">${ready?'Nothing to do. Type a job in the bar at the top and it lands here.':'Opening…'}</p>`;
  if(page==='home'){let left=6;const h=all.map(([t,a,c])=>{const s=a.slice(0,left);left-=s.length;return s.length?`<h3 class="${c}">${t}</h3>`+s.map(x=>line(...x)).join(''):''}).join('');

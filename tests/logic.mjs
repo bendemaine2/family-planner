@@ -10,6 +10,15 @@ import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/
 const js_ = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/if\(typeof module.*/, ''); // the page loads these two as plain scripts
 const shops = new Function(js_('words.js') + js_('shops.js') + ';return{read,shopping,shopFor}')(), { read } = shops, T = '2026-12-29'; // a Tuesday
 
+/* words.js: jobs that weren't done carry over */
+{ const { missed, falls } = new Function(js_('words.js') + ';return{missed,falls}')(), job = (date, rep = '', x = {}) => ({ kind: 'job', title: 'x', date, rep, done: false, doneOn: [], skips: [], ...x });
+  const days = i => ['2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2027-01-04'].filter(k => falls(i, k, T)).map(k => k.slice(5));
+  assert.deepEqual(days(job('2026-12-27')), ['12-29'], 'a job from Sunday is on today, and only today'); assert.deepEqual([missed(job('2026-12-27'), T), missed(job(T), T), missed(job('2026-12-30'), T), missed(job(''), T)], ['2026-12-27', '', '', '']);
+  assert.deepEqual(days({ ...job('2026-12-27'), kind: 'event' }), ['12-27'], 'events stay put');
+  assert.deepEqual(days(job('2026-12-26', '', { done: '2026-12-28T10:00:00' })), ['12-28'], 'done late: on the day it was done'); assert.deepEqual(days(job('2026-12-30', '', { done: '2026-12-28T10:00:00' })), ['12-30'], 'done early: stays on its day');
+  const bins = job('2026-12-14', '7'); assert.equal(missed(bins, T), '2026-12-28'); assert.deepEqual(days(bins), ['12-29', '01-04'], 'one late copy, and next week as usual');
+  assert.equal(missed(bins, '2027-01-04'), '', 'comes round again: no second copy'); assert.equal(missed({ ...bins, doneOn: ['2026-12-28'] }, T), ''); assert.equal(missed({ ...bins, skips: ['2026-12-28'] }, T), '', 'skipping it never brings back the week before');
+  assert.deepEqual(days(job('2026-12-27', '1')), ['12-27', '12-28', '12-29', '12-30', '01-04'], 'a daily job never doubles'); assert.deepEqual([missed(job('2026-08-31', 'm'), T), missed(job('2025-12-20', 'y'), T)], ['2026-11-30', '2026-12-20']); }
 /* words.js: spotting something that's already there */
 { const { twin } = new Function(js_('words.js') + ';return{twin}')(), it = (title, x = {}) => ({ id: title + JSON.stringify(x), title, kind: 'job', who: '', date: '', time: '', rep: '', done: false, ...x });
   const mon = it('Water the ferns', { who: 'Ben', date: '2027-01-04', rep: '7' }), has = (d, l = [mon]) => !!twin({ ...d, id: 'new' }, l);

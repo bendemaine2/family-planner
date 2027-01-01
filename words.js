@@ -8,6 +8,13 @@ const VERB=/^(buy|get|grab|call|ring|phone|book|pay|pick|drop|send|return|fix|or
 function on(i,k){if(!i.date||k<i.date||(i.skips||[]).includes(k))return false;if(k===i.date)return true;if(!i.rep)return!!i.until&&k<=i.until;const a=day(i.date),b=day(k);
  if(i.rep==='m')return b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
  if(i.rep==='y')return a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();return gap(i.date,k)%Number(i.rep)===0}
+/* jobs that weren't done carry over. missed(): the day a job was for, if that has gone by and it still isn't done. A repeating job
+   carries its latest time only, until it's ticked, skipped or comes round again, so copies never pile up.
+   falls(): is item i on day k, as the calendar shows it? A late job sits on today, and a one-off ticked off late on the day it was done. */
+function missed(i,t){if(i.kind!=='job'||!i.date||i.date>=t)return'';if(!i.rep)return i.done?'':i.date;
+ const all={...i,skips:[]};let k=t;if(/^\d+$/.test(i.rep))k=plus(t,-(gap(i.date,t)%Number(i.rep)));else while(!on(all,k))k=plus(k,-1);
+ return k===t||(i.skips||[]).includes(k)||(i.doneOn||[]).includes(k)?'':k}
+function falls(i,k,t){const m=missed(i,t);if(m&&k===t)return true;if(m===k)return false;if(i.kind==='job'&&!i.rep&&i.done&&i.date){const d=key(new Date(i.done));return k===(d>i.date?d:i.date)}return on(i,k)}
 /* is d already there? The same words (leaving out who and the little ones), on the same day or the same repeat. Different times or different people are different things. */
 const gist=t=>[...new Set((t||'').toLowerCase().replace(/[’']s?\b/g,'').match(/[\p{L}\p{N}]+/gu)||[])].filter(w=>!/^(ben|bridget|to|a|an|the|my|her|his|their|our|your|some|for|on|of|and)$/.test(w)).sort().join(' ');
 const twin=(d,list)=>{const g=gist(d.title);return g&&list.find(i=>i.id!==d.id&&(i.rep||!i.done)&&gist(i.title)===g&&!(d.who&&i.who&&d.who!==i.who)&&!(d.time&&i.time&&d.time!==i.time)&&(d.rep||i.rep?!!d.date&&!!i.date&&(on(i,d.date)||on(d,i.date)):(d.date||'')===(i.date||'')))};
@@ -55,4 +62,4 @@ function spoken(t){const n='('+Object.keys(NUM).join('|')+'|\\d{1,2})',v=x=>NUM[
  R('\\b(at|from|until|till) '+n+"(?: o'?clock)?(?=\\s|$|,)",(_,p,a)=>p+' '+v(a));R('(?<![:.\\d])\\b'+n+"(?: o'?clock)? ?([ap])\\.? ?m\\b\\.?",(_,a,b)=>v(a)+' '+b.toLowerCase()+'m');
  R('\\b'+n+' (?=(?:packs?|packets?|bags?|boxes|bottles?|cartons?|bunches|loaves|kilos?|litres?|tins?|cans?|dozen)\\b)',(_,a)=>v(a)+' ');
  return t.replace(/[.!?]+$/,'')}
-if(typeof module!=="undefined")module.exports={spoken,read,on,plus,day,key};
+if(typeof module!=="undefined")module.exports={spoken,read,on,missed,falls,plus,day,key};

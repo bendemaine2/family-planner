@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending', 'receipts')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'carry', 'private', 'spending', 'receipts')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -324,6 +324,19 @@ def into_job(b):
     g.tap('section[aria-label="Looking forward"] button:has-text("Beach house")'); g.tap('#p-edit'); g.tap('#e-job'); g.tap('#ed .main'); g.wait_for_timeout(100); r = row('bh'); assert r['kind'] == 'job' and not r['big'] and r['until'] is None and 'Beach house' not in g.inner_text('section[aria-label="Looking forward"]')
     g.tap('#toast button'); g.wait_for_timeout(100); r = row('bh'); assert r['kind'] == 'event' and r['big'] and r['until'] and not g.problems, g.problems
 
+def carry(b):
+    # jobs not done on their day move to today, once each, and say when they were due
+    f = FAKE.replace("it('School shoes'", "it('Post the parcel','job','Ben',k(-2)),it('Water the ferns','job','',k(-15),null,null,{repeats:'7'}),it('Old lunch','event','',k(-1)),it('School shoes'", 1)
+    g = ready(open_page(b, fake=f)); tid = lambda t: next(r['id'] for r in rows(g, 'items') if r['title'] == t); row = lambda i: next(r for r in rows(g, 'items') if r['id'] == i); now = g.locator('.p-home .day.now')
+    p, w = tid('Post the parcel'), tid('Water the ferns'); text = now.inner_text(); assert 'Was due Sun 27 Dec' in text and 'Was due Mon 28 Dec' in text and 'Old lunch' not in text
+    assert now.locator(f'[data-a=tick][data-i={p}]').count() == 1 and now.locator(f'[data-a=tick][data-i={w}]').count() == 1 and fits(g)
+    jobs = g.locator('section[aria-label="Jobs"]'); assert jobs.locator(f'[data-a=tick][data-i={w}]').count() == 1 and 'Was due Mon 28 Dec' in jobs.inner_text()
+    if SHOTS: g.wait_for_timeout(400); g.screenshot(path=f'{SHOTS}/carry.png')
+    g.tap('.p-home .nav [data-d="-1"]'); g.wait_for_timeout(100); assert 'Post the parcel' not in g.inner_text('.p-home .week'); g.tap('.p-home .nav [data-d="0"]'); g.wait_for_timeout(100)  # gone from its old day
+    now.locator(f'[data-a=tick][data-i={p}]').tap(); g.wait_for_timeout(100); assert row(p)['done_at'] and row(p)['on_date'] == '2026-12-27' and now.locator(f'.done [data-a=tick][data-i={p}]').count() == 1
+    now.locator(f'[data-a=tick][data-i={w}]').tap(); g.wait_for_timeout(100); assert row(w)['done_on'] == ['2026-12-28'] and now.locator(f'[data-i={w}]').count() == 0  # counts for the day it was for
+    g.tap('#toast button'); g.wait_for_timeout(100); assert now.locator(f'[data-a=tick][data-i={w}]').count() == 1 and not g.problems, g.problems
+
 def birthdays(b):
     g = ready(open_page(b)); kid = lambda i: next(r for r in rows(g, 'kids') if r['id'] == i); one = lambda n: next((r for r in rows(g, 'birthdays') if r['name'] == n), None); card = lambda n: g.locator(f'.cards .bc:has-text("{n}")')
     assert g.locator('section[aria-label=Birthdays] .count button').count() == 3 and 'Robin' in g.inner_text('section[aria-label=Birthdays]')
@@ -461,7 +474,7 @@ def receipts(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending, receipts]:
+    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, carry, private, spending, receipts]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
