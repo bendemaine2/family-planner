@@ -134,21 +134,53 @@ $('main').addEventListener('input',e=>{if(e.target.id==='find'){find=e.target.va
 $('main').addEventListener('focusin',e=>{if(e.target.id==='find'&&!wide()){$('found').className='room';setTimeout(()=>$('find')?.scrollIntoView({block:'start'}),touch?300:0)}});
 $('main').addEventListener('keydown',e=>{if(e.target.id==='find'&&e.key==='Enter')e.target.blur()});
 
+$('main').addEventListener('input',e=>{if(e.target.id==='bfind'){atBuy.find=e.target.value;$('bres').innerHTML=boughtList(recs,atBuy,today)}});
+
 /* money */
-const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july,paid));
+const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:(markPaid(),moneyPage(fin,hide,july,paid,boughtPart(recs,atBuy,today))));
 /* the payments under each category that's been tapped open, straight from PocketSmith and never kept */
 let paid={},places=[],moving=null,wait;
 async function payments(body){const{data,error}=await sb.functions.invoke('payments',{body}).catch(error=>({error}));return!error&&data?.ok?data:null}
 async function fetchPays(k){const c=(fin?.track||[]).find(c=>keyOf(c)===k);if(!c)return;const d=await payments({name:c.name,group:c.group,start:c.start});
  if(!paid[k])return;if(d){places=d.places;paid[k]={list:d.payments}}else if(!paid[k].list)paid[k]={bad:true};draw()}
 function openPay(p,k){moving={p,k};$('a-what').textContent=p.payee;$('a-when').textContent=exact(Math.abs(p.amount))+(p.amount<0?' back':'')+', '+onDay(p.date);$('a-bad').textContent='';
- $('a-to').innerHTML=(places.some(x=>x.id===p.cat)?'':'<option value="">Not sorted yet</option>')+AREAS.map(([n,gs])=>`<optgroup label="${n}">${places.filter(x=>gs.includes(x.group)).map(x=>`<option value="${E(x.id)}">${E(x.name)}</option>`).join('')}</optgroup>`).join('');$('a-to').value=places.some(x=>x.id===p.cat)?p.cat:'';$('a-rule').checked=false;$('a-words').value=ruleWords(p.payee);$('a-unit').value=p.over?.unit||'';$('a-n').value=p.over?.n||'';$('a-sl').hidden=!(p.amount>0);$('a-all').hidden=$('a-save').hidden=false;$('a-close').textContent='Cancel';payHint();pop('payd')}
+ $('a-to').innerHTML=(places.some(x=>x.id===p.cat)?'':'<option value="">Not sorted yet</option>')+AREAS.map(([n,gs])=>`<optgroup label="${n}">${places.filter(x=>gs.includes(x.group)).map(x=>`<option value="${E(x.id)}">${E(x.name)}</option>`).join('')}</optgroup>`).join('');$('a-to').value=places.some(x=>x.id===p.cat)?p.cat:'';$('a-rule').checked=false;$('a-words').value=ruleWords(p.payee);$('a-unit').value=p.over?.unit||'';$('a-n').value=p.over?.n||'';$('a-sl').hidden=!(p.amount>0);$('a-all').hidden=$('a-save').hidden=false;$('a-close').textContent='Cancel';payHint();payRec(p);pop('payd')}
 const overNow=()=>$('a-unit').value?{n:Math.round(Number($('a-n').value))||0,unit:$('a-unit').value}:null,sameOver=(a,b)=>(a?.n||0)===(b?.n||0)&&(a?.unit||'')===(b?.unit||''),goTo=()=>Number($('a-to').value)||null,okOver=o=>!o||o.n>=1&&o.n<=(o.unit==='week'?104:24);
 /* what the choices in the box mean, said back before saving */
 function payHint(){const{p}=moving,o=overNow(),moved=goTo()&&goTo()!==p.cat;$('a-nl').hidden=!o;$('a-rl').hidden=!moved;$('a-wl').hidden=!moved||!$('a-rule').checked;
  if(!o)return $('a-hint').textContent='';if(!okOver(o))return $('a-hint').textContent=o.unit==='week'?'Choose from 1 to 104 weeks.':'Choose from 1 to 24 months.';
  const[a,b]=shareDays(p.date,o).map(k=>{const d=day(k);return d.getDate()+' '+M_[d.getMonth()]+(d.getFullYear()===day(p.date).getFullYear()?'':' '+d.getFullYear())});$('a-hint').textContent=`About ${exact(p.amount/o.n)} a ${o.unit} in your budgets, from ${a} to ${b}. PocketSmith still shows it as one payment.`}
 const sharePay=async(p,o)=>{const{data,error}=await sb.rpc('payment_share',{p_tx:p.id,p_payee:p.payee,p_amount:p.amount,p_paid:p.date,p_n:o?.n??null,p_unit:o?.unit??null,p_id:p.over?.id??null});return!error&&data===true};
+/* receipts. Fetched only for the Money page, as they add up to a lot over a year */
+let recs=[],atBuy={span:91,find:'',type:'',item:''},rc=null,rcAt=-1,rcPics=[],rcRead=0;
+const markPaid=()=>{for(const o of Object.values(paid))if(o.list){const m=pairUp(recs,o.list);for(const p of o.list)p.rec=m.get(p.id)||null}};
+async function loadRecs(){try{const l=await every(()=>sb.from('receipts').select('id,shop,bought_on,total,items,payment,payee,paid').gte('bought_on',plus(today,-400)));if(!live||busy)return;recs=l.map(r=>({...r,total:+r.total,paid:r.paid===null?null:+r.paid}));if(page==='money')draw()}catch{}}
+async function saveRec(r,msg,back){recs=put(recs,r);draw();busy++;const{error}=await sb.from('receipts').upsert(r);busy--;if(error){toast('That didn’t save. Please try again.');loadRecs();return false}if(msg)toast(msg,back);return true}
+async function dropRec(r){recs=recs.filter(x=>x.id!==r.id);draw();busy++;const{error}=await sb.from('receipts').delete().eq('id',r.id);busy--;if(error){toast('That didn’t delete. Please try again.');return loadRecs()}toast('Deleted the receipt from '+r.shop,()=>saveRec(r))}
+/* r is a saved receipt; p is the payment a new one is being added to */
+function openRec(r,p){rc=r?{...r,items:r.items.map(i=>({...i}))}:{id:'',shop:'',bought_on:p?.date||'',total:p?.amount||'',items:[],payment:p?.id||null,payee:p?.payee.slice(0,200)||'',paid:p?p.amount:null};editing=r||null;rcAt=-1;rcPics=[];rcRead++;
+ $('x-h').textContent=r?'Receipt':'Add a receipt';$('x-for').textContent=p?`For ${p.payee}, ${exact(p.amount)}`:'';$('x-for').hidden=!p;$('x-pics').hidden=!!r;$('x-del').hidden=!r;$('x-date').max=today;$('x-note').textContent=r?'':'Take a photo or choose one. For a long receipt, take a few from top to bottom. A screenshot of an emailed receipt works too.';rcBusy(false);fillRec();pop('rcptd')}
+const rcBusy=on=>{$('x-pics').disabled=$('x-save').disabled=on;$('x-pics').textContent=on?'Reading the receipt…':rcPics.length?'Add another photo':'Add photos'};
+function fillRec(){$('x-shop').value=rc.shop;$('x-date').value=rc.bought_on;$('x-total').value=rc.total===''?'':Number(rc.total).toFixed(2);$('x-rest').hidden=$('x-save').hidden=!rc.id&&!rc.items.length&&!rcPics.length;drawRec()}
+function drawRec(){$('x-list').innerHTML=rc.items.map((i,n)=>n===rcAt?`<div class="xe"><label class="w">Item<input data-x="name" value="${E(i.name)}" maxlength="60"></label><label>Price<input data-x="amount" value="${i.amount===''?'':Number(i.amount).toFixed(2)}"></label><label>Type<select data-x="type">${TYPES.map(t=>`<option${t===i.type?' selected':''}>${t}</option>`).join('')}</select></label><div class="w row" style="justify-content:space-between"><button type="button" class="pill" data-a="xdrop" data-d="${n}" style="color:var(--warn)">Remove</button><button type="button" class="pill" data-a="xedit" data-d="-1">Done</button></div></div>`:`<div class="jr"><button type="button" class="name" data-a="xedit" data-d="${n}"><span class="t">${E(i.name||'No name')}</span><small>${E([i.type,i.qty>1?i.qty+' of them':'',i.size].filter(Boolean).join(' · '))}</small></button><b>${exact(Number(i.amount)||0)}</b></div>`).join('');sumRec()}
+const sumRec=()=>{$('x-sum').textContent=offBy(rc)},dollars=v=>{const t=String(v).replace(/[$,\s]/g,''),n=Number(t);return t&&isFinite(n)?cents(n):null};
+$('x-list').addEventListener('input',e=>{const f=e.target.dataset.x,i=rc.items[rcAt];if(!f||!i)return;i[f]=f==='amount'?dollars(e.target.value)??0:e.target.value;sumRec()});
+$('x-total').oninput=()=>{rc.total=dollars($('x-total').value)??'';sumRec()};$('x-shop').oninput=()=>{rc.shop=$('x-shop').value};$('x-date').oninput=()=>{rc.bought_on=$('x-date').value};
+$('x-more').onclick=()=>{rc.items.push({name:'',size:'',qty:1,amount:'',type:'Other'});rcAt=rc.items.length-1;drawRec()};
+$('x-pics').onclick=()=>$('x-file').click();$('x-cancel').onclick=()=>$('rcptd').close();$('rcptd').onclose=()=>{rcRead++;rcPics=[]};$('x-del').onclick=()=>{$('rcptd').close();dropRec(editing)};
+$('x-file').onchange=async()=>{const files=[...$('x-file').files];$('x-file').value='';if(!files.length)return;const mine=++rcRead,had=rcPics,stop=t=>{if(mine!==rcRead)return;rcPics=had;rcBusy(false);$('x-note').textContent=t};rcBusy(true);$('x-note').textContent='This can take half a minute for a long one.';
+ let all;try{all=[...had];for(const f of files)all.push(...await shrink(f))}catch{return stop('I couldn’t open that picture. Please try another.')}
+ if(all.length>8)return stop('That’s too many at once. Eight photos is the most for one receipt.');
+ const known=[...new Set([...recs].sort((a,b)=>a.bought_on<b.bought_on?1:-1).flatMap(r=>r.items.map(i=>i.name)))].slice(0,300);
+ let d,late;try{const r=await Promise.race([sb.functions.invoke('receipt',{body:{images:all,known}}),new Promise((_,no)=>{late=setTimeout(no,90000)})]);d=!r.error&&r.data}catch{}clearTimeout(late);if(mine!==rcRead)return;
+ if(!d?.ok)return stop((CANT[d?.reason]||'I couldn’t read that just now.')+' Please try again.');
+ const r=d.receipt;if(!r.items.length)return stop(r.note||'I couldn’t find a receipt in that picture.');
+ rcPics=all;rcBusy(false);rcAt=-1;rc={...rc,shop:r.shop||rc.shop,bought_on:r.date||rc.bought_on,total:r.total||rc.total,items:r.items};fillRec();
+ $('x-note').textContent=[r.note,isTwin(rc,recs)?'This looks like a receipt you’ve already added.':'',rc.paid!==null&&Math.abs(rc.paid-rc.total)>.005?`The payment was ${exact(rc.paid)}, but the receipt says ${exact(rc.total)}.`:'','Check it, then tap Save.'].filter(Boolean).join(' ')};
+$('xf').onsubmit=async e=>{e.preventDefault();if($('x-save').disabled||$('x-save').hidden)return;const old=editing,total=dollars($('x-total').value),n={...rc,id:old?.id||crypto.randomUUID(),shop:$('x-shop').value.trim(),bought_on:$('x-date').value,total,items:rc.items.filter(i=>i.name.trim()).map(i=>({...i,name:i.name.trim(),amount:Number(i.amount)||0}))};
+ if(!n.shop||!n.bought_on||total===null||total<0){$('x-note').textContent='Please fill in the shop, the day and the total.';$('x-note').scrollIntoView({block:'center'});return}
+ $('x-save').disabled=true;const ok=await saveRec(n);$('x-save').disabled=false;if(!ok)return;$('rcptd').close();toast(old?'Saved':`Added the receipt from ${n.shop}`,()=>old?saveRec(old):dropRec(n))};
+const payRec=p=>{$('a-rec').hidden=p.amount<=0;$('a-rec').textContent=p.rec?'See the receipt':'Add a receipt'};
 /* PocketSmith has a move straight away; the totals take a few seconds to be worked out again */
 async function changePay(p,k,to,o,rule){const said=[];let d=null;
  if(to!==p.cat){d=await payments({move:{id:p.id,to,...(rule?{rule}:{})}});if(!d)return{bad:'That didn’t move. Please try again.'};said.push(`Moved “${p.payee}” to ${places.find(x=>x.id===to)?.name||'Not sorted yet'}.`);if(d.rule?.is==='made')said.push('Later ones will go there too.')}
@@ -164,7 +196,7 @@ function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.
  document.querySelector('.wrap').className='wrap p-'+page;$('home').hidden=page==='home';$('date').textContent=full(today);
  $('note').textContent=problem;$('note').hidden=!problem;
  /* someone typing in the search box keeps their place, and their keyboard, while everything around it updates */
- if(f?.id==='find'&&page==='meals'&&recipes.length){$('dinners').innerHTML=dinners();$('found').innerHTML=found()}else $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}<div class="duo">${coming()}${looking()}</div><div class="duo">${children()}${birthdays()}</div>${profiles()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='coming'?coming():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='birthdays'?birthdays():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
+ if(f?.id==='bfind'&&page==='money'&&$('bres'))$('bres').innerHTML=boughtList(recs,atBuy,today);else if(f?.id==='find'&&page==='meals'&&recipes.length){$('dinners').innerHTML=dinners();$('found').innerHTML=found()}else $('main').innerHTML=page==='home'?`${goalStrip()}<div class="col">${calendar()}<div class="duo">${coming()}${looking()}</div><div class="duo">${children()}${birthdays()}</div>${profiles()}</div><div class="col">${jobs()}${mealPage()}${shopList()}${money()}</div>`:`<div class="full">${page==='calendar'?calendar():page==='jobs'?jobs():page==='money'?money():page==='coming'?coming():page==='looking'?looking():page==='goals'?goalPage():page==='children'?children():page==='birthdays'?birthdays():page==='meals'?mealPage():shopList()}</div>`;if(page==='money'&&fin?.asof&&!hide)moneyPlots(fin,july);
  document.querySelectorAll('#main details').forEach((d,n)=>{if(n in shut)d.open=shut[n]});
  $('copy').textContent=!copy?'':copy.problem==='off'?'Google Calendar: not connected yet':copy.problem||copy.error?'Google Calendar: '+(copy.problem||copy.error):copy.waiting?'Google Calendar: copying…':'Events are copied to Google Calendar';
  if(shown)$('d-list').innerHTML=at(shown).map(i=>card(i,shown)).join('')||'<p class="empty">Nothing on.</p>';
@@ -173,7 +205,7 @@ function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.
 function toast(msg,undo){clearTimeout(timer);$('toast').hidden=false;$('toast').firstChild.textContent=msg;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo?.()};timer=setTimeout(()=>$('toast').hidden=true,7000)}
 /* a child's page is #children/ and their id */
 const route=h=>{const[p,k]=h.split('/');page=p in PAGES?p:'home';if(k)kid=k};
-function go(p,quiet){route(p);find='';if(!quiet)try{history.pushState(null,'',page==='home'?'#':'#'+p)}catch{}draw();hint();scrollTo(0,0)}
+function go(p,quiet){route(p);find='';if(!quiet)try{history.pushState(null,'',page==='home'?'#':'#'+p)}catch{}draw();hint();scrollTo(0,0);if(page==='money')loadRecs()}
 addEventListener('popstate',()=>live&&go(location.hash.slice(1)||'home',true));
 
 /* the database's column names on one side, the short names used on this page on the other */
@@ -197,7 +229,7 @@ async function every(make){const all=[];for(let n=0;;n+=1000){const{data,error}=
 async function load(){clearTimeout(again);const since=new Date(Date.now()-90*864e5).toISOString();let a,b,c,m,o,t,ch,rc,ml,bd,w,oc;
  try{[a,b,c,m,o,ch,rc,ml,bd,w,oc]=await Promise.all([every(()=>sb.from('items').select('*').or('done_at.is.null,part_of.not.is.null,done_at.gte.'+since)),every(()=>sb.from('shopping').select('*')),sb.rpc('calendar_status'),sb.rpc('money_summary'),every(()=>sb.from('goals').select('id,name,who,kind,have,want,by,notes')),every(()=>sb.from('kids').select('id,name,also,born,facts,only_for')),every(()=>sb.from('recipes').select('id,name,serves,ingredients,method')),every(()=>sb.from('meals').select('id,recipe,title').gte('id',today)),every(()=>sb.from('birthdays').select('id,name,born,year_known,ideas')),sb.rpc('who_am_i'),every(()=>sb.from('occasions').select('id,name,on_date,yearly,ideas,only_for'))])}
  catch{problem=ready?'This may be out of date. Trying to reconnect.':'Can’t reach your week yet. Still trying.';draw();again=setTimeout(load,8000);return}
- if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);me=w.data||me;shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);folks=bd;dates=oc;copy=c.data||null;fin=m.data||null;linkGoals();ready=true;problem='';draw()}
+ if(!live)return;if(busy){again=setTimeout(load,400);return}items=a.map(fromRow);me=w.data||me;shop=b.map(fromShop);goals=o;recipes=rc;meals=ml;kids=ch.filter(c=>!c.only_for).sort(byAge);own=ch.filter(c=>c.only_for);folks=bd;dates=oc;copy=c.data||null;fin=m.data||null;linkGoals();ready=true;problem='';draw();if(page==='money')loadRecs()}
 const soon=(ms=200)=>{clearTimeout(again);again=setTimeout(load,ms)};
 const byAge=(a,b)=>(a.born||'9')<(b.born||'9')?-1:(a.born||'9')>(b.born||'9')?1:a.name.localeCompare(b.name);
 const get=id=>items.find(i=>i.id===id);
@@ -219,6 +251,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='pays'){if(paid[d]&&!paid[d].bad){delete paid[d];return draw()}paid[d]={};draw();return fetchPays(d)}
  if(a==='again'){paid[d]={};draw();return fetchPays(d)}
  if(a==='pay'){const p=paid[d]?.list?.find(p=>String(p.id)===id);return p&&openPay(p,d)}
+ if(a==='btype'){atBuy.type=atBuy.type===d?'':d;return draw()}
+ if(a==='bitem'){atBuy.item=atBuy.item===d?'':d;return draw()}
+ if(a==='bspan'){atBuy.span=+d;return draw()}
+ if(a==='newrcpt')return openRec();
+ if(a==='rec'){const r=recs.find(r=>r.id===id);return r&&openRec(r)}
+ if(a==='xedit'){rcAt=+d;return drawRec()}
+ if(a==='xdrop'){rc.items.splice(+d,1);rcAt=-1;return drawRec()}
  if(a==='mode'){mode=d;if(mode==='week'&&start.slice(0,7)===today.slice(0,7))start=today;keep();return draw()}
  if(a==='shift')return shift(+d);
  if(a==='day'){shown=d;$('d-h').textContent=full(d);draw();return pop('dayd')}
@@ -424,8 +463,8 @@ setInterval(()=>{const n=key(new Date());if(n!==today){if(start===today)start=n;
 let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;route(location.hash.slice(1));show(true);hint();draw();load();
- channel=sb.channel('week');for(const table of['items','shopping','goals','kids','recipes','meals','birthdays','occasions'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);clearTimeout(wait);paid={};places=[];if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];dates=[];me='';plan='';copy=null;fin=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+ channel=sb.channel('week');for(const table of['items','shopping','goals','kids','recipes','meals','birthdays','occasions','receipts'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
+function shut(){live=false;clearTimeout(again);clearTimeout(wait);paid={};places=[];recs=[];rc=null;atBuy={span:91,find:'',type:'',item:''};if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];dates=[];me='';plan='';copy=null;fin=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
@@ -436,6 +475,7 @@ $('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let erro
  if(error)return $('w-bad').textContent={same_password:'That’s already your password, so you can sign in with it.',weak_password:'That one’s too easy to guess. Try something longer.',reauthentication_needed:'Please sign out, sign in again, then change it.'}[error.code]||'That didn’t save. Please try again.';
  $('w-new').value='';$('passd').close();toast('Password changed. Use the new one on your other devices.')};
 /* Siri: each person makes their own key here, so it never has to be typed or sent to anyone */
+$('a-rec').onclick=()=>{const{p}=moving;$('payd').close();openRec(p.rec,p.rec?null:p)};
 $('a-close').onclick=()=>$('payd').close();
 $('af').oninput=e=>{if(e.target.id==='a-unit'&&!$('a-n').value)$('a-n').value=e.target.value==='month'?3:4;payHint()};
 $('af').onsubmit=async e=>{e.preventDefault();const{p,k}=moving,to=goTo()||p.cat,o=p.amount>0?overNow():null,b=$('a-save'),say=t=>$('a-bad').textContent=t;if(b.disabled)return;if(!okOver(o))return;
