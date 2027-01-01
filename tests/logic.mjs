@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
 import { lookFrom, paymentsIn, places, wants } from '../supabase/functions/payments/list.js';
 import { summary, firstMonth, track, shareOut, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
+import * as till from '../supabase/functions/receipt/prompt.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
 import { short, same, listed, plan, speech, asTheyAre, MORE } from '../supabase/functions/siri/talk.js';
@@ -131,6 +132,24 @@ const dish = rec.clean({ name: ' Tacos ', ingredients: [{ name: 'mince, lean', a
 assert.deepEqual(dish, { name: 'Tacos', serves: '', ingredients: [{ name: 'Mince lean', amount: '500g', shop: '', section: '', staple: false }], method: 'Fry.', note: '' }); assert.equal(rec.clean(null).ingredients.length, 0);
 assert(rec.pictures(['/9j/AAAA'])); for (const bad of [[], 'x', ['iVBORw0KGgo'], Array(9).fill('/9j/AAAA')]) assert.equal(rec.pictures(bad), null);
 await assert.rejects(rec.ask({ images: ['/9j/AAAA'], shops: {}, key: 'k' }, async () => new Response('{"stop_reason":"max_tokens"}')), e => e.reason === 'busy');
+/* receipts: which payment one belongs to, adding up what was bought, and what Claude read */
+{ const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + js_('money.js') + js_('receipts.js') + ';return{pairUp,bought,offBy,isTwin,TYPES}')(), I = (name, amount, type = 'Pantry', qty = 1) => ({ name, amount, type, qty, size: '' });
+  const R = (id, shop, bought_on, total, x = {}) => ({ id, shop, bought_on, total, items: [], payment: null, payee: '', paid: null, ...x }), P = (id, payee, date, amount) => ({ id, payee, date, amount }), pairs = (r, p) => [...m.pairUp(r, p)].map(([k, v]) => k + v.id);
+  assert.deepEqual(pairs([R('a', 'Corner Market', '2027-01-04', 20), R('b', 'Corner Market', '2027-01-04', 20)], [P(1, 'CORNER MARKET 12', '2027-01-06', 20), P(2, 'Corner Market', '2027-01-04', 20), P(3, 'Corner Market', '2027-01-05', 20)]), ['1a', '2b'], 'each receipt is used once');
+  for (const p of [P(1, 'Toy Shop', '2027-01-04', 20), P(1, 'Corner Market', '2027-01-04', 20.01), P(1, 'Corner Market', '2027-01-16', 20), P(1, 'Corner Market', '2026-12-30', 20), P(1, 'Corner Market', '2027-01-04', -20)]) assert.deepEqual(pairs([R('a', 'Corner Market', '2027-01-04', 20)], [p]), [], JSON.stringify(p));
+  const from = R('a', 'Market', '2027-01-04', 18, { payment: 9, payee: 'CNR MKT 12', paid: 20 }); assert.deepEqual([pairs([from], [P(9, 'Renamed', '2027-01-04', 20)]), pairs([from], [P(10, 'Cnr Mkt 12', '2027-01-05', 20)])], [['9a'], ['10a']], 'found again after the bank gives it a new number');
+  const rs = [R('a', 'Market', '2027-01-04', 0, { items: [I('Rice', 4), I('Crème', 3, 'Dairy and eggs'), I('Voucher', -2, 'Other')] }), R('b', 'Big Shop', '2027-01-09', 0, { items: [I('rice', 9.1, 'Pantry', 2)] }), R('c', 'Market', '2026-12-01', 0, { items: [I('Rice', 99)] })], b = m.bought(rs, '2027-01-01');
+  assert.deepEqual([b.total, b.types.map(t => [t.type, t.total]), b.types[0].items.map(i => [i.name, i.total, i.buys.map(x => x.date)])], [14.1, [['Pantry', 13.1], ['Dairy and eggs', 3], ['Other', -2]], [['Rice', 13.1, ['2027-01-09', '2027-01-04']]]]);
+  assert.deepEqual(['creme', 'big rice', 'dairy', 'nope'].map(q => m.bought(rs, '2027-01-01', q).total), [3, 9.1, 3, 0]);
+  const sum = total => m.offBy({ total, items: [I('A', .1), I('B', .2)] }); assert.equal(sum(.3), ''); assert(sum(1).includes('$0.70 less')); assert(sum(.1).includes('$0.20 more'));
+  assert(m.isTwin(R('n', 'market', '2027-01-04', 0), rs)); assert(!m.isTwin(rs[0], rs)); assert.deepEqual(till.TYPES, m.TYPES, 'the same list in both places') }
+{ const T = '2027-01-10', c = till.clean({ shop: ' Market ', date: '2027-01-09', total: 12.345, items: [{ name: 'oats', size: '1kg', qty: 0, amount: 4.499, type: 'x' }, { name: '' }, { name: 'Voucher', size: '', qty: 1, amount: -2, type: 'Other' }, { name: 'Odd', qty: 1.5, amount: 'free', type: 'Pantry' }], note: '' }, T);
+  assert.deepEqual(c, { shop: 'Market', date: '2027-01-09', total: 12.35, note: '', items: [{ name: 'Oats', size: '1kg', qty: 1, amount: 4.5, type: 'Other' }, { name: 'Voucher', size: '', qty: 1, amount: -2, type: 'Other' }, { name: 'Odd', size: '', qty: 1, amount: 0, type: 'Pantry' }] });
+  assert.deepEqual(['2027-01-11', '2027-02-30', '2019-01-01', '9/1/27', null].map(date => till.clean({ date }, T).date), Array(5).fill(''), 'not a day it could have been'); assert.deepEqual(till.clean(null, T), { shop: '', date: '', total: 0, items: [], note: '' });
+  assert.deepEqual(till.clean({ items: [{ name: 'Oats', amount: 9.1, type: 'Pantry' }, { name: 'Special', amount: -2, saving: true }, { name: 'Extra', amount: -.1, saving: true }, { name: 'Voucher', amount: -5, saving: false }] }, T).items.map(i => [i.name, i.amount]), [['Oats', 7], ['Voucher', -5]], 'a saving comes off the item above'); assert.equal(till.clean({ items: [{ name: 'Special', amount: -2, saving: true }] }, T).items.length, 1);
+  assert.deepEqual(till.names(['Milk', ' Milk', 5, '', 'x\ny']), ['Milk', 'x y']); assert.deepEqual(till.names('no'), []);
+  const sent = []; await till.ask({ images: ['/9j/AAAA'], known: ['Halva'], today: T, key: 'k' }, async (u, o) => { sent.push(JSON.parse(o.body)); return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }] })) }); assert(sent[0].system.includes('Halva') && sent[0].system.includes(T) && sent[0].messages[0].content[0].source.data === '/9j/AAAA');
+  await assert.rejects(till.ask({ images: ['/9j/AAAA'], today: T, key: 'k' }, async () => new Response('{"stop_reason":"max_tokens"}')), e => e.reason === 'busy') }
 /* Siri: the back-and-forth */
 assert.deepEqual(['', 'No', 'no thanks.', 'That’s all, thank you', 'nope, all good', 'Yes that’s right'].map(short), Array(6).fill('end'));
 assert.deepEqual(['yes', 'Yes please'].map(short), ['more', 'more']); assert.deepEqual(['No, make it four', 'no milk', 'that’s not right', 'dentist Friday', 'done the bins'].map(short), Array(5).fill(''));
@@ -171,4 +190,4 @@ assert(!/spoken conversation/.test(system(T, '', '', '')) && /spoken conversatio
   assert.deepEqual([bornOn('', '', ''), bornOn('31', '2', ''), bornOn('5', '', ''), bornOn('29', '2', ''), bornOn('29', '2', '2001'), bornOn('7', '3', '1950')], [null, '', '', '2000-02-29', '', '1950-03-07']);
   const l = people([{ id: 'a', name: 'Robin', born: '2020-02-14', facts: [{ s: 'Good to know', k: 'Present ideas', v: 'Kite' }, { s: 'Sizes', k: 'Shoes', v: '30' }] }, { id: 'b', name: 'Pip', born: null, facts: [] }], [{ id: 'c', name: 'Sam', born: '2000-12-29', year_known: false, ideas: '' }, { id: 'd', name: 'Nana', born: '1950-12-28', year_known: true, ideas: 'Hat' }], T);
   assert.deepEqual(l.map(p => [p.name, p.next, p.turns, p.ideas]), [['Sam', '2026-12-29', 0, ''], ['Robin', '2027-02-14', 7, 'Kite'], ['Nana', '2027-12-28', 77, 'Hat'], ['Pip', '', 0, '']], 'today first, yesterday goes to next year, no date last') }
-console.log('ok   words, shops, children, birthdays, reader, calendar copy, money, siri, recipes');
+console.log('ok   words, shops, children, birthdays, reader, calendar copy, money, siri, recipes, receipts');

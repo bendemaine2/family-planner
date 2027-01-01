@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending', 'receipts')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -414,13 +414,42 @@ def spending(b):
     g.evaluate('self.__down=0'); g.tap('#a-save'); g.wait_for_timeout(60); assert not g.is_visible('#payd') and got.count() == 3 and 'to Gifts' in g.inner_text('#toast') and g.evaluate('__asked.filter(b=>b.move).at(-1).move') == {'id': 73, 'to': 3}
     g.tap('#toast button'); g.wait_for_timeout(80); assert got.count() == 4 and g.evaluate('__asked.filter(b=>b.move).at(-1).move.to') == 2
     g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall'); SHOTS and g.screenshot(path=f'{SHOTS}/money-top-wall.png', full_page=True)
-    row.click(); g.wait_for_timeout(40); assert g.locator('.pays').count() == 0 and not g.problems, g.problems
+    row.click(); g.wait_for_timeout(40); assert g.locator('.pays:not(.rl)').count() == 0 and not g.problems, g.problems
     # a summary from before the budgets were read
     g = ready(open_page(b, fake=FAKE.replace(' track:[[', ' old:[[').replace(' days:', ' oldDays:').replace(' sofar:', ' oldSofar:'))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(60); assert 'Budgets will show after' in g.inner_text('.money') and g.locator('[data-plot=cash] .ln').count() == 1 and 'the year before' not in g.inner_text('.sofar') and not g.problems, g.problems
 
+def receipts(b):
+    g = ready(open_page(b)); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_selector('.bought .bts'); sec, lst = g.locator('section[aria-label="What you bought"]'), g.locator('section[aria-label="Receipts"]')
+    snap = lambda n, el=None: SHOTS and ((el.scroll_into_view_if_needed(), el.evaluate('e=>scrollTo(0,e.getBoundingClientRect().top+scrollY-12)')) if el else None, g.screenshot(path=f'{SHOTS}/receipts-{n}.png'))
+    types = lambda: g.locator('[data-a=btype] b').all_inner_texts(); assert types()[0] == 'Clothes and shoes' and '$81.00 in all' in sec.inner_text(), sec.inner_text()
+    g.tap('[data-a=btype][data-d="Dairy and eggs"]'); g.tap('[data-a=bitem]:has-text("Full cream milk")'); t = sec.inner_text(); assert '2 times' in t and '2 of them, 2L' in t and '$10.40' in t and 'Aldi' not in t and fits(g), t; snap('bought', sec)
+    g.tap('[data-a=bspan][data-d="28"]'); assert 'Cheddar' not in sec.inner_text(); g.tap('[data-a=bspan][data-d="365"]'); assert '3 times' in sec.inner_text()
+    # searching finds items, types and shops, and a refresh doesn't take the words or the keyboard away
+    g.tap('#bfind'); g.keyboard.type('target'); assert types() == ['Clothes and shoes', 'Toys and books'] and 'Picture book' in sec.inner_text() and cursor(g) == 'bfind'
+    g.evaluate("window.dispatchEvent(new PopStateEvent('x'))"); g.fill('#bfind', 'zzz'); assert 'Nothing on your receipts' in sec.inner_text(); g.fill('#bfind', ''); g.evaluate('document.activeElement.blur()')
+    # from a payment: read the photo, fix one thing, save, and the payment says so
+    g.evaluate("""()=>{self.__fn=b=>{if(b.images)return{data:self.__bad?{ok:false,reason:'limit'}:{ok:true,receipt:{shop:'Corner Market',date:'2026-12-28',total:21.5,note:'',items:[['Sourdough','700g',1,8,'Bakery'],['Dark <b>chocolate</b>','180g',2,9,'Snacks and sweets'],['Limes','',4,3,'Fruit and veg']].map(([name,size,qty,amount,type])=>({name,size,qty,amount,type}))}}};
+      return{data:{ok:true,places:[{id:2,name:'Groceries',group:'Essentials'}],payments:[{id:71,payee:'CORNER MARKET 12',date:'2026-12-28',amount:21.5,cat:2},{id:72,payee:'WOOLWORTHS 1234',date:'2026-12-27',amount:33.1,cat:2},{id:73,payee:'Corner Market',date:'2026-12-27',amount:-8,cat:2}]}}}}""")
+    g.locator('[data-a=pays][data-d="Essentials|Groceries"]').click(); g.wait_for_timeout(60); pays = g.locator('[data-a=pay]'); t = pays.all_inner_texts(); assert ['Receipt added' in x for x in t] == [False, True, False], t  # matched by shop, amount and day
+    pays.nth(2).tap(); assert not g.is_visible('#a-rec'); g.tap('#a-close'); pays.nth(0).tap(); assert g.inner_text('#a-rec') == 'Add a receipt'; g.wait_for_timeout(500); snap('payment'); g.tap('#a-rec'); assert 'CORNER MARKET 12, $21.50' in g.inner_text('#x-for') and not g.is_visible('#x-save')
+    pic = dict(name='r.png', mimeType='image/png', buffer=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+    g.evaluate('self.__bad=1'); g.set_input_files('#x-file', pic); g.wait_for_timeout(200); assert 'until tomorrow' in g.inner_text('#x-note') and not g.is_visible('#x-save')
+    g.evaluate('self.__bad=0'); g.set_input_files('#x-file', pic); g.wait_for_selector('#x-save:visible'); assert g.evaluate("__to==='receipt'&&__sent.images[0].startsWith('/9j/')&&__sent.known.includes('Bananas')")
+    assert 'which is $1.50 less than the total' in g.inner_text('#x-sum') and 'Dark <b>chocolate</b>' in g.inner_text('#x-list'); g.evaluate("document.querySelectorAll('#x-list .t')[1].textContent='Dark chocolate'"); snap('check')
+    g.tap('[data-a=xedit]:has-text("Limes")'); g.fill('[data-x=amount]', '4.50'); g.select_option('[data-x=type]', 'Pantry'); assert g.inner_text('#x-sum') == ''; g.tap('#x-list .pill:has-text("Done")')
+    g.evaluate('self.__refuse="500"'); g.tap('#x-save'); g.wait_for_timeout(80); assert is_open(g, 'rcptd'); g.evaluate('self.__refuse=0'); g.tap('#x-save'); g.wait_for_timeout(80); assert not is_open(g, 'rcptd')
+    r = next(r for r in rows(g, 'receipts') if r['shop'] == 'Corner Market'); assert r['payment'] == 71 and r['total'] == 21.5 and r['items'][2]['amount'] == 4.5 and r['items'][2]['type'] == 'Pantry', r
+    assert 'Receipt added' in pays.nth(0).inner_text() and 'Corner Market' in lst.inner_text(); pays.nth(0).tap(); assert g.inner_text('#a-rec') == 'See the receipt'; g.tap('#a-rec'); assert g.inner_text('#x-h') == 'Receipt' and not g.is_visible('#x-pics')
+    g.tap('#x-del'); g.wait_for_timeout(60); assert len(rows(g, 'receipts')) == 4; g.tap('#toast button'); g.wait_for_timeout(60); assert len(rows(g, 'receipts')) == 5
+    # the same one again, without a payment
+    g.tap('[data-a=newrcpt]'); g.set_input_files('#x-file', pic); g.wait_for_selector('#x-save:visible'); assert 'already added' in g.inner_text('#x-note'); g.tap('#x-cancel')
+    g.evaluate("document.querySelector('#toast').hidden=true"); g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(40); assert g.locator('.bought').count() == 0; g.tap('section[aria-label="Money"] [data-a=hide]')
+    g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g) and not g.problems, g.problems; snap('wall', g.locator('.bought'))
+    g = ready(open_page(b, fake=FAKE.replace('db.receipts=[', 'db.receipts=[].map(x=>x)||['))); g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); assert 'Add a photo of a receipt' in g.inner_text('.bought') and not g.problems, g.problems
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending]:
+    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending, receipts]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)

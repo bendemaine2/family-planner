@@ -21,6 +21,7 @@ No build step: plain HTML and JavaScript, served as is.
 | `shops.js` | shops, sections, and which shop a thing goes to |
 | `meals.js` | recipe lines, adding amounts up, and what a few recipes need between them |
 | `money.js` | the money page, drawn from one summary |
+| `receipts.js` | what was on the receipts: which payment each belongs to, adding up by type and item, and drawing it |
 | `kids.js` | the children's pages: ages, birthdays, and which child a thing is about; also puts the birthdays list together |
 | `supabase.js` | Supabase library, unmodified. `config.js` holds the public address and key, safe to publish |
 | `vercel.json` | strict security rules: a new outside address must be allowed here or the browser blocks it |
@@ -33,6 +34,7 @@ No build step: plain HTML and JavaScript, served as is.
 - `money-refresh`: totals and budgets from PocketSmith every 6 hours. Keeps no single payments except regular bills. Secret `POCKETSMITH_KEY`.
 - `payments`: the payments under one category on the Money page, and moving one to another category. Reads and writes PocketSmith directly and keeps nothing. Uses `money-refresh/summary.js`, so deploy `index.ts`, `list.js` and that file together, and redeploy when it changes. Secret `POCKETSMITH_KEY`.
 - `siri`: the "Hey Siri, home job" conversation. The iPhone shortcut sends each thing said; it saves, and answers with what Siri says next. It shares `reader/prompt.js`, so deploy both files together, and redeploy `siri` when that file changes.
+- `receipt`: reads a shop receipt from photos (Claude Haiku 5.5), the same way as `recipe`: saves nothing, keeps no pictures, and shares the sign-in check and daily limit.
 - `recipe`: reads a recipe from screenshots (Claude Haiku 5.5) and returns it. Saves nothing and keeps no pictures. Shares the reader's sign-in check, shop notes and daily limit.
 
 **Meals:** The recipe search looks at names and ingredients (`search` in `meals.js`), and typing when choosing a dinner narrows the list the same way. `draw()` leaves the search box alone while someone is typing in it. Add a recipe, choose screenshots, check it, Save. Pick a dinner for each of the next seven days, or type one like "Leftovers". Picking a recipe for a day, "Shop for these dinners", or ticking recipes, opens "What do you need?": nothing starts ticked, the same thing in two recipes is added up, and things probably in the cupboard go last. Only what's ticked goes on the shopping list. The app shrinks pictures before sending and cuts long scrolling screenshots into pieces so the words stay readable.
@@ -60,6 +62,8 @@ No build step: plain HTML and JavaScript, served as is.
 - Weeks start on Monday (Ben's choice, also set in PocketSmith), but a weekly budget's week really runs from the weekday its budget starts on in PocketSmith. PocketSmith can't move a budget's start date: make a new one and delete the old.
 
 **Payments under a category:** tap a category on the Money page to see its payments for that budget's period, dearest first; tap a payment to move it. A move changes the category in PocketSmith, offers Undo, and sets off `money-refresh`, so the totals catch up within seconds (`settle()` in `app.js` looks again until they do). `paymentsIn()` in `payments/list.js` has to count the same payments as `summary()`; a test compares them. A payment shared over several weeks shows its whole amount and how much has counted, in later months too. Refunds come last, as "back". Either of them can see every payment, presents included. Moving one payment doesn't teach PocketSmith to sort the next one from that shop.
+
+**Receipts, on the Money page** (`020_receipts.sql`): photos of a receipt are read by `receipt`, checked on screen and saved as a list of items in `receipts`. The photos aren't kept. Add one from a payment (tap it, "Add a receipt"), or with "Add a receipt" further down the page, before the bank shows the payment. `pairUp()` in `receipts.js` ties the two together: by the payment it was added from, or else the same amount to the cent, from three days before to ten days after, and a word of the shop's name in common. The check box says when the items don't add up to the total, when the receipt and payment differ, and when it looks like one already added. "What you bought" adds the items up by type, then item, then each time it was bought, over the last 4 weeks, 3 months or 12 months, with a search for an item or shop. It only knows about receipts they've added, so it isn't compared with budgets. Earlier item names are sent along, so milk stays "milk". The list of types is in `receipts.js` and `receipt/prompt.js` and must match. Receipts load only on the Money page (the last 400 days), because they add up. Both of them see every receipt, presents included.
 
 **Presents and events they add, under "Other events":** the `occasions` table (`016_occasions.sql`). It holds events they add, like a wedding (a day, maybe every year, or no day yet; a one-off drops off once it's past), and present ideas for the Mother's and Father's Days, whose rows have fixed ids like `uk-mothers`. Each event has two boxes: ideas both see, and "Secret present ideas". Secret ones are a separate row, id `<event>:<name>` with `only_for` set, which the database refuses to the other person. Deleting an event leaves the other person's secret row behind, out of sight, so undo brings it back. These aren't on the calendar.
 
@@ -92,6 +96,7 @@ node tests/private-database.mjs        # the same for "Only I can see this", and
 node tests/birthdays-database.mjs      # the same for birthdays, and nobody sees the entry about themselves
 node tests/spreads-database.mjs        # the same for payments shared over several weeks
 node tests/payments-database.mjs       # the same for who may ask for payments
+node tests/receipts-database.mjs       # the same for receipts
 node tests/occasions-database.mjs      # the same for other events and secret present ideas
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
@@ -141,5 +146,6 @@ Order matters: database first, then functions, then `main`. Keep each step worki
    **Sharing a payment over several weeks** went live 2027-01-01, with one set up. Ben wanted it done in PocketSmith, but that means splitting it into future-dated payments, which PocketSmith warns can make balances wrong, and there is no un-split.
    **Payments under each category** went live 2027-01-01, for both of them and with every category open, presents too, as Ben chose. Each category checked added up to its total, and PocketSmith accepted a change from the app's key. Not tried yet: undo for a payment that had no category (there were none). Possible next: "always put this shop here".
    **Balance graph first, high points, and spending against the last two years** went live 2027-01-02. With the real records, each day's balance matched the month ends and the yearly totals matched the month totals. `money-refresh` has the new `summary.js`; `payments` still runs the one before, which is fine because nothing it uses changed.
+   **Receipts** went live 2027-01-02, before sharing from the app and shop rules, which still wait for database step `019`. Reading was tried on one made-up receipt, `tests/receipt-photo.txt` (send it to `receipt` the way recipes are tried above): every price, the date and the total came out right, but one shortened name was misread some of the time. Savings under an item are marked by Claude and taken off by `clean()`, because Claude kept leaving them as lines of their own. Next: real receipts, above all long supermarket ones. Possible next: price changes for one item, and Claude answering questions about what they bought.
 4. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 5. **Wall iPad.** Later ideas: sorting school notes from a photo.
