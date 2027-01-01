@@ -142,13 +142,22 @@ async function payments(body){const{data,error}=await sb.functions.invoke('payme
 async function fetchPays(k){const c=(fin?.track||[]).find(c=>keyOf(c)===k);if(!c)return;const d=await payments({name:c.name,group:c.group,start:c.start});
  if(!paid[k])return;if(d){places=d.places;paid[k]={list:d.payments}}else if(!paid[k].list)paid[k]={bad:true};draw()}
 function openPay(p,k){moving={p,k};$('a-what').textContent=p.payee;$('a-when').textContent=exact(Math.abs(p.amount))+(p.amount<0?' back':'')+', '+onDay(p.date);$('a-bad').textContent='';
- $('a-to').innerHTML=(places.some(x=>x.id===p.cat)?'':'<option value="">Not sorted yet</option>')+AREAS.map(([n,gs])=>`<optgroup label="${n}">${places.filter(x=>gs.includes(x.group)).map(x=>`<option value="${E(x.id)}">${E(x.name)}</option>`).join('')}</optgroup>`).join('');$('a-to').value=places.some(x=>x.id===p.cat)?p.cat:'';pop('payd')}
-/* PocketSmith has it straight away; the totals take a few seconds to be worked out again */
-async function movePay(p,k,to,undo){if(!await payments({move:{id:p.id,to}}))return false;
- if(undo){if(paid[k])fetchPays(k)}else if(paid[k]?.list)paid[k]={list:paid[k].list.filter(x=>x.id!==p.id)};draw();
- toast(undo?`Put “${p.payee}” back`:`Moved “${p.payee}” to ${places.find(x=>x.id===to)?.name||'another category'}. The totals will catch up shortly.`,undo?null:async()=>{if(!await movePay(p,k,p.cat,true))toast('That didn’t go back. Please try again.')});
- settle(fin?.updated,0);return true}
-function settle(was,n){clearTimeout(wait);wait=setTimeout(async()=>{await load();if(fin?.updated===was&&n<8)return settle(was,n+1);for(const k of Object.keys(paid))fetchPays(k)},4000)}
+ $('a-to').innerHTML=(places.some(x=>x.id===p.cat)?'':'<option value="">Not sorted yet</option>')+AREAS.map(([n,gs])=>`<optgroup label="${n}">${places.filter(x=>gs.includes(x.group)).map(x=>`<option value="${E(x.id)}">${E(x.name)}</option>`).join('')}</optgroup>`).join('');$('a-to').value=places.some(x=>x.id===p.cat)?p.cat:'';$('a-rule').checked=false;$('a-words').value=ruleWords(p.payee);$('a-unit').value=p.over?.unit||'';$('a-n').value=p.over?.n||'';$('a-sl').hidden=!(p.amount>0);$('a-all').hidden=$('a-save').hidden=false;$('a-close').textContent='Cancel';payHint();pop('payd')}
+const overNow=()=>$('a-unit').value?{n:Math.round(Number($('a-n').value))||0,unit:$('a-unit').value}:null,sameOver=(a,b)=>(a?.n||0)===(b?.n||0)&&(a?.unit||'')===(b?.unit||''),goTo=()=>Number($('a-to').value)||null,okOver=o=>!o||o.n>=1&&o.n<=(o.unit==='week'?104:24);
+/* what the choices in the box mean, said back before saving */
+function payHint(){const{p}=moving,o=overNow(),moved=goTo()&&goTo()!==p.cat;$('a-nl').hidden=!o;$('a-rl').hidden=!moved;$('a-wl').hidden=!moved||!$('a-rule').checked;
+ if(!o)return $('a-hint').textContent='';if(!okOver(o))return $('a-hint').textContent=o.unit==='week'?'Choose from 1 to 104 weeks.':'Choose from 1 to 24 months.';
+ const[a,b]=shareDays(p.date,o).map(k=>{const d=day(k);return d.getDate()+' '+M_[d.getMonth()]+(d.getFullYear()===day(p.date).getFullYear()?'':' '+d.getFullYear())});$('a-hint').textContent=`About ${exact(p.amount/o.n)} a ${o.unit} in your budgets, from ${a} to ${b}. PocketSmith still shows it as one payment.`}
+const sharePay=async(p,o)=>{const{data,error}=await sb.rpc('payment_share',{p_tx:p.id,p_payee:p.payee,p_amount:p.amount,p_paid:p.date,p_n:o?.n??null,p_unit:o?.unit??null,p_id:p.over?.id??null});return!error&&data===true};
+/* PocketSmith has a move straight away; the totals take a few seconds to be worked out again */
+async function changePay(p,k,to,o,rule){const said=[];let d=null;
+ if(to!==p.cat){d=await payments({move:{id:p.id,to,...(rule?{rule}:{})}});if(!d)return{bad:'That didn’t move. Please try again.'};said.push(`Moved “${p.payee}” to ${places.find(x=>x.id===to)?.name||'Not sorted yet'}.`);if(d.rule?.is==='made')said.push('Later ones will go there too.')}
+ const shared=!sameOver(o,p.over);if(shared&&!await sharePay(p,o)){if(d)settle(fin?.updated,0);return{bad:(d?'It moved, but the':'The')+' sharing out didn’t save. Please try again.',p:{...p,cat:to}}}
+ if(shared)said.push(o?`${d?'It':`“${p.payee}”`} now counts over ${many(o)}.`:`${d?'It':`“${p.payee}”`} now counts all at once.`);
+ if(d&&paid[k]?.list)paid[k]={list:paid[k].list.filter(x=>x.id!==p.id)};if(!d||to===p.cat)fetchPays(k);draw();settle(fin?.updated,0);return{said:said.join(' '),rule:d?.rule}}
+async function undoPay(p,k,to,o,ruled){const r=await changePay({...p,cat:to,over:o?{...o}:undefined},k,p.cat,p.over||null);toast(r.bad?'That didn’t go back. Please try again.':`Put “${p.payee}” back`+(ruled?'. The new rule is still in PocketSmith.':''));if(paid[k])fetchPays(k)}
+const RULE={already:()=>'It moved. PocketSmith already has a rule that sends these there.',taken:r=>`It moved, but PocketSmith already has a rule, “${r.words}”, that sends these to ${r.name}, and it would win over a new one. To change it, open PocketSmith and go to Categorise, then Category Rules.`,words:()=>'It moved, but those words aren’t in this payment’s name, so no rule was made.',failed:()=>'It moved, but PocketSmith didn’t save the rule.'};
+function settle(was,n){clearTimeout(wait);wait=setTimeout(async()=>{await load();if(fin?.updated===was&&n<8)return settle(was,n+1);for(const k of Object.keys(paid))fetchPays(k);if(n<8)soon(7000)},4000)}
 
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
@@ -428,7 +437,12 @@ $('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let erro
  $('w-new').value='';$('passd').close();toast('Password changed. Use the new one on your other devices.')};
 /* Siri: each person makes their own key here, so it never has to be typed or sent to anyone */
 $('a-close').onclick=()=>$('payd').close();
-$('af').onsubmit=async e=>{e.preventDefault();const{p,k}=moving,to=Number($('a-to').value)||null,b=$('a-save');if(to===p.cat||!to)return $('payd').close();if(b.disabled)return;b.disabled=true;$('a-bad').textContent='Moving it…';const ok=await movePay(p,k,to);b.disabled=false;if(ok)$('payd').close();else $('a-bad').textContent='That didn’t move. Please try again.'};
+$('af').oninput=e=>{if(e.target.id==='a-unit'&&!$('a-n').value)$('a-n').value=e.target.value==='month'?3:4;payHint()};
+$('af').onsubmit=async e=>{e.preventDefault();const{p,k}=moving,to=goTo()||p.cat,o=p.amount>0?overNow():null,b=$('a-save'),say=t=>$('a-bad').textContent=t;if(b.disabled)return;if(!okOver(o))return;
+ const rule=to!==p.cat&&$('a-rule').checked?$('a-words').value.replace(/\s+/g,' ').trim():'';if(to!==p.cat&&$('a-rule').checked&&rule.length<3)return say('Type a few letters of the shop’s name for the rule.');
+ if(to===p.cat&&sameOver(o,p.over))return $('payd').close();b.disabled=true;say('Saving…');const r=await changePay(p,k,to,o,rule);b.disabled=false;if(r.bad){if(r.p)moving={p:r.p,k};return say(r.bad)}
+ toast(r.said+' The totals will catch up shortly.',()=>undoPay(p,k,to,o,r.rule?.is==='made'));
+ if(RULE[r.rule?.is]){say(RULE[r.rule.is](r.rule));$('a-all').hidden=b.hidden=true;$('a-close').textContent='Close'}else $('payd').close()};
 $('siri').onclick=()=>{$('y-got').hidden=true;$('y-key').textContent=$('y-bad').textContent='';$('y-url').textContent=CONFIG.url+'/functions/v1/siri';pop('sirid')};
 $('y-close').onclick=()=>$('sirid').close();$('sirid').addEventListener('close',()=>{$('y-key').textContent=''});
 $('y-make').onclick=async()=>{$('y-make').disabled=true;let r;try{r=await sb.rpc('siri_key')}catch{}$('y-make').disabled=false;if(!r?.data||r.error)return $('y-bad').textContent='That didn’t work. Please try again.';$('y-bad').textContent='';$('y-key').textContent=r.data;$('y-got').hidden=false};

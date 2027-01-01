@@ -3,7 +3,7 @@
 import { plusDays, shareOut, sorter } from '../money-refresh/summary.js';
 
 /* A payment shared over several weeks can count now though it was paid before this period began, so look back far enough to find it */
-export const lookFrom = (start, spreads) => spreads.filter(x => x.start <= start && plusDays(x.start, x.weeks * 7 - 1) >= start).map(x => plusDays(x.paid, -10)).concat(start).sort()[0];
+export const lookFrom = (start, spreads) => spreads.filter(x => x.start <= start && x.end >= start).map(x => plusDays(x.paid, -10)).concat(start).sort()[0];
 
 export function paymentsIn({ txs, cats, name, group, start, asof, spreads = [] }) {
   const sort = sorter(cats), all = [];
@@ -16,7 +16,7 @@ export function paymentsIn({ txs, cats, name, group, start, asof, spreads = [] }
   const by = new Map();
   for (const s of shareOut(all, spreads)) {
     if (s.date < start || s.date > asof) continue;
-    if (!by.has(s.id)) by.set(s.id, { id: s.id, payee: s.payee, date: s.paid, amount: s.whole, cat: s.cat, ...(s.shared ? { counted: 0 } : {}) });
+    if (!by.has(s.id)) by.set(s.id, { id: s.id, payee: s.payee, date: s.paid, amount: s.whole, cat: s.cat, ...(s.shared ? { counted: 0, over: { id: s.shared.id, n: s.shared.weeks || s.shared.months, unit: s.shared.weeks ? 'week' : 'month' } } : {}) });
     if (s.shared) by.get(s.id).counted += s.out;
   }
   const cents = n => Math.round(n * 100) / 100;
@@ -31,9 +31,15 @@ export function places(cats) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/* PocketSmith goes by the first rule that fits, so a new one does nothing for a shop that has one already. How it compares words isn't written down, so this takes every word being there, in any order. */
+const bits = s => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export const fitsRule = (words, payee) => { const p = bits(payee).join(' '), w = bits(words); return w.length > 0 && w.every(x => p.includes(x)) };
+export const ruleFor = (rules, payee) => rules.find(r => fitsRule(r.payee_matches, payee)) || null;
+
 /* What the app asked for, or null if it makes no sense */
 const isDay = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z'));
 export function wants(b, asof) {
-  if (b?.move) { const { id, to } = b.move; return Number.isSafeInteger(id) && id > 0 && (to === null || Number.isSafeInteger(to) && to > 0) ? { move: { id, to } } : null }
+  if (b?.move) { const { id, to, rule } = b.move, words = typeof rule === 'string' ? rule.replace(/\s+/g, ' ').trim() : '';
+    return Number.isSafeInteger(id) && id > 0 && (to === null || Number.isSafeInteger(to) && to > 0) && (rule === undefined || to && words.length > 2 && words.length <= 80) ? { move: { id, to, ...(words ? { rule: words } : {}) } } : null }
   return typeof b?.name === 'string' && typeof b.group === 'string' && isDay(b.start) && b.start <= asof && b.start >= plusDays(asof, -370) ? { name: b.name, group: b.group, start: b.start } : null;
 }

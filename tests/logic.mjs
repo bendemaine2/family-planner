@@ -1,7 +1,7 @@
 /* Checks everything that isn't on the page: node tests/logic.mjs */
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
-import { lookFrom, paymentsIn, places, wants } from '../supabase/functions/payments/list.js';
+import { fitsRule, lookFrom, paymentsIn, places, ruleFor, wants } from '../supabase/functions/payments/list.js';
 import { summary, firstMonth, track, shareOut, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
@@ -87,7 +87,7 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
   assert.deepEqual([payFrom('2029-03-01'), planFrom('2029-03-01')], ['2026-12-28', '2026-12-28'], 'always reaches back to where the rollover began');
   const all = summary({ txs: [tx('2026-12-28', -30, 2)], cats, accounts: [], asof: '2027-01-02', events: [plan(3, '2027-01-01', 700, 'yearly')] }); assert.deepEqual(all.track.map(c => [c.name, c.budget]), [['Discretionary', 700]], 'a budget shows before anything is spent') }
 /* one payment shared over several weeks */
-{ const big = [{ payee: 'BULK SHOP 12', name: 'Groceries', group: 'Essentials', date: '2027-01-06', out: 140 }, { payee: 'Bulk shop', name: 'Groceries', group: 'Essentials', date: '2027-01-07', out: 140 }], rule = { payee: 'bulk shop', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 };
+{ const big = [{ payee: 'BULK SHOP 12', name: 'Groceries', group: 'Essentials', date: '2027-01-06', out: 140 }, { payee: 'Bulk shop', name: 'Groceries', group: 'Essentials', date: '2027-01-07', out: 140 }], rule = { payee: 'bulk shop', amount: 140, paid: '2027-01-04', start: '2027-01-04', end: '2027-03-14', weeks: 10, id: 1, tx: null };
   const l = shareOut(big, [rule]); assert.deepEqual([l.length, l.filter(x => x.shared).length, l[0].out, l[69].date], [71, 70, 2, '2027-03-14'], 'used once, so a second order the same counts whole');
   assert.equal(Math.round(l.reduce((s, x) => s + x.out, 0)), 280, 'nothing lost'); for (const x of [{ amount: 141 }, { payee: 'other' }, { paid: '2027-02-04' }]) assert.equal(shareOut(big, [{ ...rule, ...x }]).length, 2);
   const s = asof => summary({ txs: [{ ...tx('2027-01-06', -140, 2), payee: 'Bulk shop' }], cats, accounts: [], asof, spreads: [rule], events: [{ category: { id: 2 }, date: asof.slice(0, 8) + '01', amount: -100, repeat_type: 'monthly', repeat_interval: 1 }] }), t = a => { const c = s(a).track[0]; return [c.spent, c.later, c.until] };
@@ -99,7 +99,7 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
   assert.deepEqual([c(0, { end: '2027-01-31' }), c(0, { n: 3, end: '2027-03-31' }), c(0, { n: 12, end: '2027-12-31' }), c(0, { start: '2027-01-07', end: '2027-02-06' }), c(0, { unit: 'week', start: '2027-01-03', end: '2027-01-09' })].map(period), ['This month', 'These 3 months, to 31 March', 'This year', 'This month, to 6 February', 'This week, Sunday to Saturday']) }
 /* the payments under a category: the same ones its total is made of, dearest first */
 { const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, title: 'Groceries', children: [{ id: 4, title: 'Market', children: [] }] }] }, { id: 3, title: 'Discretionary', children: [{ id: 5, title: 'Fun', children: [] }] }, { id: 7, title: 'Income and Transfers', children: [{ id: 8, title: 'Income', children: [] }, { id: 9, title: 'Transfers', is_transfer: true, children: [] }] }];
-  const T = (id, date, amount, cat, x = {}) => ({ ...tx(date, amount, cat), id, ...x }), rule = { payee: 'bulk', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 }, asof = '2027-01-10', start = '2027-01-01', spreads = [rule];
+  const T = (id, date, amount, cat, x = {}) => ({ ...tx(date, amount, cat), id, ...x }), rule = { payee: 'bulk', amount: 140, paid: '2027-01-04', start: '2027-01-04', end: '2027-03-14', weeks: 10, id: 1, tx: null }, asof = '2027-01-10', start = '2027-01-01', spreads = [rule];
   const txs = [T(1, '2027-01-02', -20, 2), T(2, '2027-01-03', -90.5, 4), T(3, '2027-01-05', 15, 2), T(4, '2026-12-31', -500, 2), T(5, '2027-01-06', -140, 2, { payee: 'Bulk shop' }), T(6, '2027-01-06', -70, 5), T(7, '2027-01-06', -33, 9), T(8, '2027-01-07', -12), T(9, '2027-01-07', 900), T(10, '2027-01-07', -44, 2, { is_transfer: true })];
   const list = (name, group, x = {}) => paymentsIn({ txs, cats, name, group, start, asof, spreads, ...x }), g = list('Groceries', 'Essentials');
   assert.deepEqual(g.map(p => [p.id, p.amount, p.counted]), [[5, 140, 14], [2, 90.5, undefined], [1, 20, undefined], [3, -15, undefined]]);
@@ -109,6 +109,15 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
   assert.deepEqual(places(cats).map(p => [p.id, p.name, p.group]), [[5, 'Fun', 'Discretionary'], [2, 'Groceries', 'Essentials'], [4, 'Market (Groceries)', 'Essentials']], 'no headings, income or transfers');
   assert.deepEqual(wants({ move: { id: 5, to: 2 } }, asof), { move: { id: 5, to: 2 } }); assert(wants({ move: { id: 5, to: null } }, asof)); assert(wants({ name: 'Groceries', group: 'Essentials', start }, asof));
   for (const bad of [null, {}, { move: { id: '5/../me', to: 2 } }, { move: { id: 5 } }, { name: 'x', group: 'y', start: '2027-01-11' }, { name: 'x', group: 'y', start: '2020-01-01' }, { name: 'x', group: 'y', start: '2027-01-01&x=1' }]) assert.equal(wants(bad, asof), null, JSON.stringify(bad)) }
+/* shared by its id: still found once the bank has settled the name and amount, and only the one tapped */
+{ const pays = [['a', 140, 1], ['b', 140, 2], ['SETTLED', 141, 3]].map(([payee, out, id]) => ({ id, payee, out, date: '2027-01-06' })), x = { id: 9, payee: 'b', amount: 140, paid: '2027-01-06', start: '2027-01-01', end: '2027-03-31', months: 3 };
+  const got = l => [...new Set(shareOut(pays, l).filter(s => s.shared).map(s => s.id))]; assert.deepEqual([got([{ ...x, tx: 1 }]), got([{ ...x, tx: 3 }]), got([{ ...x, tx: 77 }]), got([x, { ...x, tx: 2, id: 8 }])], [[1], [3], [2], [2]]);
+  const s = shareOut(pays.slice(2), [{ ...x, tx: 3 }]); assert.deepEqual([s.length, Math.round(s.reduce((n, t) => n + t.out, 0))], [90, 141], 'the settled amount is what counts') }
+{ const { shareDays, ruleWords } = new Function(js_('words.js') + js_('money.js') + ';return{shareDays,ruleWords}')();
+  assert.deepEqual([['2027-01-01', 18, 'week'], ['2027-01-03', 1, 'week'], ['2027-01-31', 3, 'month'], ['2027-11-30', 4, 'month']].map(([d, n, unit]) => shareDays(d, { n, unit })), [['2026-12-28', '2027-05-02'], ['2026-12-28', '2027-01-03'], ['2027-01-01', '2027-03-31'], ['2027-11-01', '2028-02-29']]);
+  assert.deepEqual(['CORNER  MARKET 9518', 'Made-up Shop - Receipt 12', 'SQ *THE BAKERY', 'Cut Shop86', '12345678', 'City Fuel xx3917 CARD'].map(ruleWords), ['CORNER MARKET', 'Made-up Shop', 'SQ *THE BAKERY', 'Cut Shop', '12345678', 'City Fuel']);
+  const rules = [['CITY FUEL', 1], ['Corner Market', 2]].map(([payee_matches, id]) => ({ payee_matches, id })), id = p => ruleFor(rules, p)?.id; assert.deepEqual([id('City Fuel 12'), id('SQ *CORNER-MARKET'), id('City Cafe'), id('')], [1, 2, undefined, undefined]); assert(!fitsRule('**', 'x') && !fitsRule('Aldi', 'Corner Market'));
+  const m = rule => wants({ move: { id: 5, to: 2, rule } }, '2027-01-10'); assert.deepEqual(m(' Corner  Market ').move.rule, 'Corner Market'); for (const bad of ['', 'ab', 7, 'x'.repeat(81)]) assert.equal(m(bad), null); assert.equal(wants({ move: { id: 5, to: null, rule: 'Corner' } }, '2027-01-10'), null) }
 /* recipes */
 { const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,search,SHOPS,SECTIONS}')();
   assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1'], ['1kg', '500g'], ['600ml', '400ml']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1', '1.5kg', '1L']);

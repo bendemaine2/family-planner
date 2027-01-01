@@ -380,20 +380,32 @@ def spending(b):
     assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
     g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
     # tap a category for its payments, dearest first, and move one
-    g.evaluate("""()=>{const all=[{id:71,payee:'Corner Market',date:'2027-01-03',amount:212.4,cat:2},{id:72,payee:'Bulk Foods Made-up',date:'2027-01-02',amount:120,cat:2,counted:30},{id:73,payee:'Toy <b>Shop</b>',date:'2027-01-04',amount:45.5,cat:2},{id:74,payee:'Corner Market',date:'2027-01-05',amount:-8,cat:2}];self.__asked=[];
+    g.evaluate("""()=>{const all=[{id:71,payee:'Corner Market',date:'2027-01-03',amount:212.4,cat:2},{id:72,payee:'Bulk Foods Made-up',date:'2027-01-02',amount:120,cat:2,counted:30,over:{id:9,n:4,unit:'week'}},{id:73,payee:'Toy <b>Shop</b>',date:'2027-01-04',amount:45.5,cat:2},{id:74,payee:'Corner Market',date:'2027-01-05',amount:-8,cat:2}];self.__asked=[];
       const places=[[2,'Groceries','Essentials'],[3,'Gifts','Discretionary'],[4,'Fun and games','Discretionary'],[5,'Household','Essentials']].map(([id,name,group])=>({id,name,group}));
-      self.__fn=b=>{__asked.push(b);if(self.__down)return{data:{ok:false,reason:'busy'}};if(b.move){all.find(p=>p.id===b.move.id).cat=b.move.to;return{data:{ok:true}}}return{data:{ok:true,places,payments:all.filter(p=>p.cat===2).map(p=>({...p}))}}}}""")
+      self.__fn=b=>{__asked.push(b);if(self.__down)return{data:{ok:false,reason:'busy'}};if(b.move){all.find(p=>p.id===b.move.id).cat=b.move.to;return{data:{ok:true,...(b.move.rule?{rule:self.__rule||{is:'made'}}:{})}}}return{data:{ok:true,places,payments:all.filter(p=>p.cat===2).map(p=>({...p}))}}}}""")
     snap = lambda n: SHOTS and (n == 'move' or row.evaluate('e=>scrollTo(0,e.getBoundingClientRect().top+scrollY-120)'), g.screenshot(path=f'{SHOTS}/payments-{n}.png'))
     row = g.locator('[data-a=pays][data-d="Essentials|Groceries"]'); got = g.locator('.pays [data-a=pay]')
     g.evaluate('self.__down=1'); row.click(); g.wait_for_timeout(60); assert 'Couldn’t get the payments' in g.inner_text('.pays')
     g.evaluate('self.__down=0'); g.tap('[data-a=again]'); g.wait_for_timeout(60); assert g.evaluate("__asked.at(-1).name+__asked.at(-1).group+(__to==='payments')") == 'GroceriesEssentialstrue'
-    t = got.all_inner_texts(); assert len(t) == 4 and '$212.40' in t[0] and 'Shared out, $30.00 counted so far' in t[1] and 'Toy <b>Shop</b>' in t[2] and '$8.00 back' in t[3], t
+    t = got.all_inner_texts(); assert len(t) == 4 and '$212.40' in t[0] and 'Shared over 4 weeks, $30.00 counted so far' in t[1] and 'Toy <b>Shop</b>' in t[2] and '$8.00 back' in t[3], t
     assert row.get_attribute('aria-expanded') == 'true' and min(x['height'] for x in (got.nth(i).bounding_box() for i in range(4))) >= 44 and fits(g); snap('list')
     assert g.evaluate("[...document.querySelectorAll('.pays li b')].every(b=>b.scrollWidth<=b.clientWidth+1)")
     got.nth(2).tap(); g.wait_for_timeout(60); assert g.input_value('#a-to') == '2' and g.locator('#a-to option').count() == 4 and '$45.50' in g.inner_text('#a-when'); snap('move')
     g.select_option('#a-to', label='Gifts'); g.evaluate('self.__down=1'); g.tap('#a-save'); g.wait_for_timeout(60); assert 'didn’t move' in g.inner_text('#payd') and got.count() == 4
     g.evaluate('self.__down=0'); g.tap('#a-save'); g.wait_for_timeout(60); assert not g.is_visible('#payd') and got.count() == 3 and 'to Gifts' in g.inner_text('#toast') and g.evaluate('__asked.filter(b=>b.move).at(-1).move') == {'id': 73, 'to': 3}
     g.tap('#toast button'); g.wait_for_timeout(80); assert got.count() == 4 and g.evaluate('__asked.filter(b=>b.move).at(-1).move.to') == 2
+    # share one over some months, change one already shared, and put it back
+    undo = lambda: (g.tap('#toast button'), g.wait_for_timeout(80)); sent = lambda: g.evaluate('[__shared.p_tx,__shared.p_n,__shared.p_unit,__shared.p_id]')
+    got.nth(0).tap(); g.wait_for_timeout(60); assert not g.is_visible('#a-n') and not g.is_visible('#a-rule'); g.select_option('#a-unit', 'month'); g.fill('#a-n', '30'); assert '1 to 24 months' in g.inner_text('#a-hint'); g.tap('#a-save'); assert g.is_visible('#payd')
+    g.fill('#a-n', '4'); assert 'About $53.10 a month in your budgets, from 1 January to 30 April' in g.inner_text('#a-hint'), g.inner_text('#a-hint'); assert g.evaluate("(s=>{const c=document.createElement('canvas').getContext('2d');c.font=getComputedStyle(s).font;return c.measureText(s.selectedOptions[0].text).width<s.clientWidth-40})(document.querySelector('#a-unit'))"); g.wait_for_timeout(SHOTS and 900 or 0); snap('share')
+    g.tap('#a-save'); g.wait_for_timeout(80); assert sent() == [71, 4, 'month', None] and not g.is_visible('#payd') and 'now counts over 4 months' in g.inner_text('#toast') and got.count() == 4; undo(); assert sent() == [71, None, None, None]
+    got.nth(1).tap(); g.wait_for_timeout(60); assert g.input_value('#a-n') == '4' and g.input_value('#a-unit') == 'week'; g.select_option('#a-unit', ''); g.tap('#a-save'); g.wait_for_timeout(80); assert sent() == [72, None, None, 9] and 'all at once' in g.inner_text('#toast'); undo(); assert sent() == [72, 4, 'week', None]
+    got.nth(3).tap(); g.wait_for_timeout(60); assert not g.is_visible('#a-unit'); g.tap('#a-close')  # a refund can't be shared
+    # a move that becomes a rule, and one PocketSmith already has a rule for
+    got.nth(0).tap(); g.wait_for_timeout(60); g.select_option('#a-to', label='Gifts'); assert not g.is_visible('#a-words'); g.tap('#a-rule'); assert g.input_value('#a-words') == 'Corner Market'; g.wait_for_timeout(SHOTS and 900 or 0); snap('rule')
+    g.fill('#a-words', 'x'); g.tap('#a-save'); assert 'Type a few letters' in g.inner_text('#a-bad'); g.fill('#a-words', 'Corner'); g.tap('#a-save'); g.wait_for_timeout(80); assert g.evaluate('__asked.filter(b=>b.move).at(-1).move.rule') == 'Corner' and 'Later ones will go there too' in g.inner_text('#toast'); undo(); assert got.count() == 4 and 'rule is still in PocketSmith' in g.inner_text('#toast')
+    g.evaluate("self.__rule={is:'taken',words:'CORNER <MARKET>',name:'Household'}"); got.nth(0).tap(); g.wait_for_timeout(60); g.select_option('#a-to', label='Gifts'); g.tap('#a-rule'); g.tap('#a-save'); g.wait_for_timeout(80)
+    assert '“CORNER <MARKET>”, that sends these to Household' in g.inner_text('#payd') and not g.is_visible('#a-save') and not g.is_visible('#a-to') and g.inner_text('#a-close') == 'Close'; g.tap('#a-close'); undo(); assert got.count() == 4
     g.evaluate("document.querySelector('#toast').hidden=true"); g.set_viewport_size({'width': 1366, 'height': 1024}); g.wait_for_timeout(80); assert fits(g); snap('wall')
     row.click(); g.wait_for_timeout(40); assert g.locator('.pays').count() == 0 and not g.problems, g.problems
     # a summary from before the budgets were read

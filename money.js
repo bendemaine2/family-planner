@@ -35,8 +35,13 @@ const later=c=>{if(!c.later)return'';const d=day(c.until);return`<small>${$$(c.l
 /* the payments behind a category, once it's been tapped. open is what app.js has fetched: by category, {list} or {bad}, or neither while it's on its way */
 const keyOf=c=>c.group+'|'+c.name,exact=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const onDay=k=>{const d=day(k);return d.toLocaleDateString('en-AU',{weekday:'short'})+' '+d.getDate()+' '+M_[d.getMonth()]};
+const many=o=>`${o.n} ${o.unit}${o.n===1?'':'s'}`;
+/* the days a shared payment counts over, the same as payment_share() in the database: whole weeks from a Monday, or whole months from the 1st */
+function shareDays(paid,{n,unit}){const a=day(paid);if(unit==='week')a.setDate(a.getDate()-(a.getDay()+6)%7);else a.setDate(1);const b=new Date(a);unit==='week'?b.setDate(b.getDate()+7*n):b.setMonth(b.getMonth()+n);b.setDate(b.getDate()-1);return[key(a),key(b)]}
+/* the part of a payment's name worth making a rule from: no receipt numbers, branch numbers or dates */
+const ruleWords=s=>{const t=s.replace(/\s+/g,' ').trim(),w=t.replace(/\s-\s.*$/,'').replace(/\s*\S*\d{3,}.*$/,'').replace(/\d+$/,'').trim();return(w.length>2?w:t).slice(0,80)};
 function payRows(c,o){const k=E_(keyOf(c));return o.bad?`<p class="empty">Couldn’t get the payments. <button class="more" data-a="again" data-d="${k}">Try again</button></p>`:!o.list?'<p class="empty">Getting the payments…</p>':!o.list.length?'<p class="empty">No payments yet.</p>':
- `<p class="sub">Tap a payment to move it to another category.</p><ul class="lines">${o.list.map(p=>`<li><button data-a="pay" data-i="${E_(p.id)}" data-d="${k}"><span>${E_(p.payee)}<small>${onDay(p.date)}${p.counted===undefined?'':`. Shared out, ${exact(p.counted)} counted so far`}</small></span><b>${p.amount<0?exact(-p.amount)+' back':exact(p.amount)}</b></button></li>`).join('')}</ul>`}
+ `<p class="sub">Tap a payment to move it, or to share it over several weeks.</p><ul class="lines">${o.list.map(p=>`<li><button data-a="pay" data-i="${E_(p.id)}" data-d="${k}"><span>${E_(p.payee)}<small>${onDay(p.date)}${p.counted===undefined?'':`. Shared over ${p.over?many(p.over):'several weeks'}, ${exact(p.counted)} counted so far`}</small></span><b>${p.amount<0?exact(-p.amount)+' back':exact(p.amount)}</b></button></li>`).join('')}</ul>`}
 const tapRow=(c,o,inside)=>`<li><button class="bt" data-a="pays" data-d="${E_(keyOf(c))}" aria-expanded="${!!o}">${inside}</button>${o?`<div class="pays">${payRows(c,o)}</div>`:''}</li>`;
 function budgetRow(c,M,o){const g=going(c,M.asof),room=Math.max(c.budget,0);
  return tapRow(c,o,`<span><b>${E_(c.name)}</b><span>${$$(c.spent)} of ${$$(room)}</span></span><span class="tr">${bar(c.spent,room||1,/over|ahead/.test(g)?'b-more':'b-less')}<u style="left:${(gone(c,M.asof)*100).toFixed(1)}%"></u></span><small><b class="flag ${g}">${FLAG[g]}</b><span>Budget to today: ${$$(byNow(c,M.asof))}</span></small><small><span>${g==='over'?$$(c.spent-c.budget)+' over':$$(c.budget-c.spent)+' left'}</span><span>${versus(c)}</span></small>${c.carry?`<small>${c.carry>0?$$(c.carry)+' of this was carried over':$$(-c.carry)+' taken off for going over before'}</small>`:''}${later(c)}`)}
@@ -75,4 +80,4 @@ function moneyPlots(M,fin){for(const el of document.querySelectorAll('[data-plot
   tip.hidden=false;if(!yr){hair.style.display='';hair.setAttribute('x1',px(i));hair.setAttribute('x2',px(i))}
   tip.innerHTML=`<small>${r.k}${r.so?', to today’s date':''}</small>`+(yr?(r.a==null?'':`<span class="k1"><b>${$$(r.a)}</b> this year</span>`)+`<span class="k2"><b>${$$(r.b)}</b> last year</span>`:`<span class="k1"><b>${$$(r.a)}</b></span>`);
   tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,px(i)+(px(i)>W*.6?-tip.offsetWidth-20:20)))+'px'}}}
-if(typeof module!=="undefined")module.exports={moneySum,yearOf,going,period,byNow};
+if(typeof module!=="undefined")module.exports={moneySum,yearOf,going,period,byNow,shareDays,ruleWords};

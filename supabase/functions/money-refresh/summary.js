@@ -30,15 +30,17 @@ export function sorter(cats) {
   walk(cats); return map;
 }
 
-/* A payment Ben or Bridget want shared over several weeks counts a little each day instead of all at once.
-   It's found by name, amount and rough date, so it still matches once the bank finalises it. Each one is used once. */
+/* A payment Ben or Bridget want shared over several weeks or months counts a little each day instead of all at once.
+   It's found by its id, or else by name, amount and rough date, so it still matches once the bank finalises it. Each one is used once. */
 export function shareOut(spend, spreads) {
-  const left = [...spreads];
+  const mine = new Map(), fits = (s, x) => (s.payee || '').toLowerCase().includes(x.payee.toLowerCase()) && Math.abs(s.out - x.amount) < .005 && Math.abs(utc(s.date) - utc(x.paid)) <= 10 * 864e5;
+  for (const x of spreads) { const s = x.tx && spend.find(s => s.id === x.tx); if (s) mine.set(s, x) }
+  const used = new Set(mine.values());
+  for (const x of spreads) { const s = !used.has(x) && spend.find(s => !mine.has(s) && fits(s, x)); if (s) mine.set(s, x) }
   return spend.flatMap(s => {
-    const i = left.findIndex(x => (s.payee || '').toLowerCase().includes(x.payee.toLowerCase()) && Math.abs(s.out - x.amount) < .005 && Math.abs(utc(s.date) - utc(x.paid)) <= 10 * 864e5);
-    if (i < 0) return [s];
-    const [x] = left.splice(i, 1), days = x.weeks * 7;
-    return Array.from({ length: days }, (_, d) => ({ ...s, date: plusDays(x.start, d), out: s.out / days, shared: true }));
+    const x = mine.get(s); if (!x) return [s];
+    const days = (utc(x.end) - utc(x.start)) / 864e5 + 1;
+    return Array.from({ length: days }, (_, d) => ({ ...s, date: plusDays(x.start, d), out: s.out / days, shared: x }));
   });
 }
 
@@ -105,7 +107,7 @@ export function summary({ txs, cats, accounts, asof, events = [], spreads = [] }
     if (t.is_transfer || c?.kind === 'skip' || c?.kind === 'other') continue;
     const early = t.date.slice(0, 7) === lastYear && +t.date.slice(8) <= dom;
     if (c?.kind === 'in' || !c && amount > 0) { if (i === undefined) continue; inn.m[i] += amount; if (early) inn.p += amount; continue }
-    const w = c || LOOSE; spend.push({ name: w.name, group: w.group, date: t.date, out: -amount, payee: t.payee }); if (i === undefined) continue;
+    const w = c || LOOSE; spend.push({ id: t.id, name: w.name, group: w.group, date: t.date, out: -amount, payee: t.payee }); if (i === undefined) continue;
     const key = w.group + '|' + w.name;
     if (!out.has(key)) out.set(key, { name: w.name, group: w.group, ...blank() });
     const o = out.get(key); o.m[i] -= amount; if (early) o.p -= amount;

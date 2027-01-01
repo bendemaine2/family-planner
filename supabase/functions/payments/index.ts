@@ -1,5 +1,5 @@
-// The payments under one category on the money page, straight from PocketSmith, and moving one to another category there. Keeps nothing.
-import { lookFrom, paymentsIn, places, wants } from './list.js';
+// The payments under one category on the money page, straight from PocketSmith, and moving one to another category there, with a rule for later ones if asked. Keeps nothing.
+import { fitsRule, lookFrom, paymentsIn, places, ruleFor, wants } from './list.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const pick = (all: string, one: string) => { try { return JSON.parse(Deno.env.get(all)!).default as string || Deno.env.get(one)! } catch { return Deno.env.get(one)! } };
@@ -31,10 +31,16 @@ Deno.serve(async (req) => {
     if (!ask) return say(400, { ok: false, reason: 'ask' });
     const key = (Deno.env.get('POCKETSMITH_KEY') || '').trim();
     if (!key) return say(200, { ok: false, reason: 'key' });
-    const call = async (path: string, send?: unknown) => {
-      const r = await fetch('https://api.pocketsmith.com/v2' + path, { method: send ? 'PUT' : 'GET', headers: { 'X-Developer-Key': key, Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}) }, ...(send ? { body: JSON.stringify(send) } : {}) });
+    const call = async (path: string, send?: unknown, method = 'PUT') => {
+      const r = await fetch('https://api.pocketsmith.com/v2' + path, { method: send ? method : 'GET', headers: { 'X-Developer-Key': key, Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}) }, ...(send ? { body: JSON.stringify(send) } : {}) });
       if (!r.ok) throw new Error(`PocketSmith said ${r.status}`);
       return r;
+    };
+    // long lists come a page at a time
+    const all = async (path: string) => {
+      const list = [];
+      for (let page = 1; page <= 20; page++) { const r = await call(`${path}per_page=1000&page=${page}`); list.push(...await r.json()); if (!/rel="next"/.test(r.headers.get('link') || '')) break }
+      return list;
     };
     const me = await (await call('/me')).json(), cats = await (await call(`/users/${me.id}/categories`)).json(), to = places(cats);
     if (ask.move) {
@@ -42,14 +48,19 @@ Deno.serve(async (req) => {
       const now = await (await call(`/transactions/${ask.move.id}`, { category_id: ask.move.to })).json();
       // only say it moved if PocketSmith's answer shows it did
       if ((now.category?.id ?? null) !== ask.move.to) throw new Error('PocketSmith kept the old category');
+      let rule;
+      if (ask.move.rule) {
+        try { // the payment has moved by now, so a rule that can't be made is only reported
+          const old = ruleFor(await all(`/users/${me.id}/category_rules?`), now.payee);
+          if (old) rule = old.category?.id === ask.move.to ? { is: 'already' } : { is: 'taken', words: old.payee_matches, name: to.find((c) => c.id === old.category?.id)?.name || old.category?.title || 'another category' };
+          else if (!fitsRule(ask.move.rule, now.payee)) rule = { is: 'words' };
+          else { await call(`/categories/${ask.move.to}/category_rules`, { payee_matches: ask.move.rule }, 'POST'); rule = { is: 'made' } }
+        } catch (e) { console.error(e instanceof Error ? e.message : e); rule = { is: 'failed' } }
+      }
       await start(req, true).catch(() => null);
-      return say(200, { ok: true });
+      return say(200, { ok: true, ...(rule ? { rule } : {}) });
     }
-    const from = lookFrom(ask.start, who.spreads), txs = [];
-    for (let page = 1; page <= 20; page++) { // long lists come a page at a time
-      const r = await call(`/users/${me.id}/transactions?start_date=${from}&end_date=${asof}&per_page=1000&page=${page}`); txs.push(...await r.json());
-      if (!/rel="next"/.test(r.headers.get('link') || '')) break;
-    }
+    const txs = await all(`/users/${me.id}/transactions?start_date=${lookFrom(ask.start, who.spreads)}&end_date=${asof}&`);
     return say(200, { ok: true, payments: paymentsIn({ txs, cats, ...ask, asof, spreads: who.spreads }), places: to });
   } catch (e) {
     console.error(e instanceof Error ? e.message : e);

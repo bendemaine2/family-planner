@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
       const spreads = (await rpc('money_spreads', { p_token })) || [];
       const events = await all(`/users/${me.id}/events?start_date=${planFrom(asof)}&end_date=${plusDays(asof, 14)}`);
       // keep only what the sums need
-      const txs = (await all(`/users/${me.id}/transactions?start_date=${payFrom(asof)}&end_date=${asof}`)).map((t) => ({ date: t.date, payee: t.payee, amount: t.amount, amount_in_base_currency: t.amount_in_base_currency, is_transfer: t.is_transfer, category: t.category && { id: t.category.id }, transaction_account: { id: t.transaction_account?.id } }));
+      const txs = (await all(`/users/${me.id}/transactions?start_date=${payFrom(asof)}&end_date=${asof}`)).map((t) => ({ id: t.id, date: t.date, payee: t.payee, amount: t.amount, amount_in_base_currency: t.amount_in_base_currency, is_transfer: t.is_transfer, category: t.category && { id: t.category.id }, transaction_account: { id: t.transaction_account?.id } }));
       if (!txs.length) throw new Error('PocketSmith sent no payments.');
       await rpc('money_save', { p_token, p_problem: null, p_summary: summary({ txs, cats, accounts, asof, events, spreads }) });
       return say(200, { ok: true, payments: txs.length, budgets: events.length });
