@@ -31,6 +31,7 @@ No build step: plain HTML and JavaScript, served as is.
 - `reader`: sends a sentence to Claude (Haiku 5.5, thinking off) and returns items. Saves nothing. Secret `ANTHROPIC_API_KEY`. What it knows about the family and their shops is in `private.reader_about`; 300 calls a day at most. `prompt.js` holds the instructions and `clean()` checks the answer.
 - `calendar-copy`: copies events, never jobs, one way to the family Google calendar. A trigger queues each change and it retries every 5 minutes. Secret `GOOGLE_SERVICE_ACCOUNT`.
 - `money-refresh`: totals and budgets from PocketSmith every 6 hours. Keeps no single payments except regular bills. Secret `POCKETSMITH_KEY`.
+- `payments`: the payments under one category on the Money page, and moving one to another category. Reads and writes PocketSmith directly and keeps nothing. Uses `money-refresh/summary.js`, so deploy `index.ts`, `list.js` and that file together, and redeploy when it changes. Secret `POCKETSMITH_KEY`.
 - `siri`: the "Hey Siri, home job" conversation. The iPhone shortcut sends each thing said; it saves, and answers with what Siri says next. It shares `reader/prompt.js`, so deploy both files together, and redeploy `siri` when that file changes.
 - `recipe`: reads a recipe from screenshots (Claude Haiku 5.5) and returns it. Saves nothing and keeps no pictures. Shares the reader's sign-in check, shop notes and daily limit.
 
@@ -51,6 +52,8 @@ No build step: plain HTML and JavaScript, served as is.
 - Only budgets in `ROLLS` roll over, from the date given there, and only weekly ones. Now: Eating Out, from Monday 28 December 2026, as Ben chose. A week's leftovers add to the next; going over comes off it.
 - One payment can be shared over several weeks (`017_spread_payments.sql`): add a row to `private.money_spreads` with words from its name, the exact amount, the day paid, the first day and how many weeks. Then `select private.money_ping();`. It counts a little each day in the budgets, the row says how much is still to count, and PocketSmith isn't touched. The month totals and bank balance still show the whole payment when it was paid. It's found by name, exact amount and date within ten days, so if the bank finalises a different amount, correct the row. The app has no button for this; Ben asks in chat.
 - Weeks start on Monday (Ben's choice, also set in PocketSmith), but a weekly budget's week really runs from the weekday its budget starts on in PocketSmith. PocketSmith can't move a budget's start date: make a new one and delete the old.
+
+**Payments under a category:** tap a category on the Money page to see its payments for that budget's period, dearest first; tap a payment to move it. A move changes the category in PocketSmith, offers Undo, and sets off `money-refresh`, so the totals catch up within seconds (`settle()` in `app.js` looks again until they do). `paymentsIn()` in `payments/list.js` has to count the same payments as `summary()`; a test compares them. A payment shared over several weeks shows its whole amount and how much has counted, in later months too. Refunds come last, as "back". Either of them can see every payment, presents included. Moving one payment doesn't teach PocketSmith to sort the next one from that shop.
 
 **Presents and events they add, under "Other events":** the `occasions` table (`016_occasions.sql`). It holds events they add, like a wedding (a day, maybe every year, or no day yet; a one-off drops off once it's past), and present ideas for the Mother's and Father's Days, whose rows have fixed ids like `uk-mothers`. Each event has two boxes: ideas both see, and "Secret present ideas". Secret ones are a separate row, id `<event>:<name>` with `only_for` set, which the database refuses to the other person. Deleting an event leaves the other person's secret row behind, out of sight, so undo brings it back. These aren't on the calendar.
 
@@ -80,6 +83,7 @@ node tests/usuals-database.mjs         # the same for the days things were bough
 node tests/private-database.mjs        # the same for "Only I can see this", and that it stays off Google
 node tests/birthdays-database.mjs      # the same for birthdays, and nobody sees the entry about themselves
 node tests/spreads-database.mjs        # the same for payments shared over several weeks
+node tests/payments-database.mjs       # the same for who may ask for payments
 node tests/occasions-database.mjs      # the same for other events and secret present ideas
 ```
 `tests/fake.js` is invented data; keep it that way. Add a test with each feature, and break something on purpose to see it fail.
@@ -126,5 +130,6 @@ Order matters: database first, then functions, then `main`. Keep each step worki
 2. **Meals** went live 2026-12-30. Reading was tried on one made-up screenshot, `tests/recipe-screenshot.txt` (send it to `recipe` as `{"images":["..."]}` with the `x-copy-token` header; the database can fetch it from GitHub with `net.http_get`). Next: try real screenshots on both iPhones. Ideas: recipes from a link, dinners on the calendar.
 3. **Budgets** went live 2027-01-01, with each category on track or not, and against last year. All the budgets matched PocketSmith when checked. Next: Ben and Bridget may set amounts for categories with none, and say whether groceries, alcohol or clothing should roll over too. The `money_targets` table can go once nobody has the old app open.
    **Sharing a payment over several weeks** went live 2027-01-01, with one set up. Ben wanted it done in PocketSmith, but that means splitting it into future-dated payments, which PocketSmith warns can make balances wrong, and there is no un-split.
+   **Payments under each category** built 2027-01-01, **not live until Ben says yes**: run `018`, deploy `payments` (`verify_jwt` off), check it can read, and that the PocketSmith key may write (set a payment to the category it already has), then `main`. Check undo works for a payment that had no category. Possible next: "always put this shop here".
 4. **Refreshing itself:** check for a new version when opened, and overnight for the wall screen, but never mid-typing.
 5. **Wall iPad.** Later ideas: sorting school notes from a photo.

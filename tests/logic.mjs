@@ -1,6 +1,7 @@
 /* Checks everything that isn't on the page: node tests/logic.mjs */
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { toEvent, firstDate, rule, send } from '../supabase/functions/calendar-copy/google.js';
+import { lookFrom, paymentsIn, places, wants } from '../supabase/functions/payments/list.js';
 import { summary, firstMonth, track, shareOut, sorter, payFrom, planFrom } from '../supabase/functions/money-refresh/summary.js';
 import * as rec from '../supabase/functions/recipe/prompt.js';
 import { clean, almanac, system, ask } from '../supabase/functions/reader/prompt.js';
@@ -96,6 +97,18 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
   assert.deepEqual([going(c(50), '2027-01-03'), going(c(31), '2027-01-03'), going(c(30), '2027-01-03'), going(c(70), '2027-01-03'), going(c(301), '2027-01-30'), going(c(300), '2027-01-30'), going(c(0, { budget: -5 }), '2027-01-03'), going(c(9, { budget: undefined }), '2027-01-03')], ['near', 'near', 'fine', 'ahead', 'over', 'fine', 'over', '']);
   assert.deepEqual([byNow(c(0), '2027-01-10'), byNow(c(0), '2027-01-30'), byNow(c(0, { budget: -5 }), '2027-01-10')], [100, 300, 0], 'the share of the budget up to today');
   assert.deepEqual([c(0, { end: '2027-01-31' }), c(0, { n: 3, end: '2027-03-31' }), c(0, { n: 12, end: '2027-12-31' }), c(0, { start: '2027-01-07', end: '2027-02-06' }), c(0, { unit: 'week', start: '2027-01-03', end: '2027-01-09' })].map(period), ['This month', 'These 3 months, to 31 March', 'This year', 'This month, to 6 February', 'This week, Sunday to Saturday']) }
+/* the payments under a category: the same ones its total is made of, dearest first */
+{ const cats = [{ id: 1, title: 'Controllable Essentials', children: [{ id: 2, title: 'Groceries', children: [{ id: 4, title: 'Market', children: [] }] }] }, { id: 3, title: 'Discretionary', children: [{ id: 5, title: 'Fun', children: [] }] }, { id: 7, title: 'Income and Transfers', children: [{ id: 8, title: 'Income', children: [] }, { id: 9, title: 'Transfers', is_transfer: true, children: [] }] }];
+  const T = (id, date, amount, cat, x = {}) => ({ ...tx(date, amount, cat), id, ...x }), rule = { payee: 'bulk', amount: 140, paid: '2027-01-04', start: '2027-01-04', weeks: 10 }, asof = '2027-01-10', start = '2027-01-01', spreads = [rule];
+  const txs = [T(1, '2027-01-02', -20, 2), T(2, '2027-01-03', -90.5, 4), T(3, '2027-01-05', 15, 2), T(4, '2026-12-31', -500, 2), T(5, '2027-01-06', -140, 2, { payee: 'Bulk shop' }), T(6, '2027-01-06', -70, 5), T(7, '2027-01-06', -33, 9), T(8, '2027-01-07', -12), T(9, '2027-01-07', 900), T(10, '2027-01-07', -44, 2, { is_transfer: true })];
+  const list = (name, group, x = {}) => paymentsIn({ txs, cats, name, group, start, asof, spreads, ...x }), g = list('Groceries', 'Essentials');
+  assert.deepEqual(g.map(p => [p.id, p.amount, p.counted]), [[5, 140, 14], [2, 90.5, undefined], [1, 20, undefined], [3, -15, undefined]]);
+  const t = summary({ txs, cats, accounts: [], asof, spreads }).track; for (const c of t) assert.equal(Math.round(list(c.name, c.group).reduce((s, p) => s + (p.counted ?? p.amount), 0)), c.spent, c.name); assert.equal(t.length, 3);
+  assert.deepEqual(list('Not sorted yet', 'Discretionary').map(p => [p.id, p.cat]), [[8, null]], 'money in with no category is not spending');
+  assert.deepEqual(list('Groceries', 'Essentials', { start: '2027-02-01', asof: '2027-02-28' }).map(p => [p.id, p.counted]), [[5, 56]], 'a shared payment shows in later months too'); assert.deepEqual([lookFrom('2027-02-01', spreads), lookFrom('2027-06-01', spreads)], ['2026-12-25', '2027-06-01']);
+  assert.deepEqual(places(cats).map(p => [p.id, p.name, p.group]), [[5, 'Fun', 'Discretionary'], [2, 'Groceries', 'Essentials'], [4, 'Market (Groceries)', 'Essentials']], 'no headings, income or transfers');
+  assert.deepEqual(wants({ move: { id: 5, to: 2 } }, asof), { move: { id: 5, to: 2 } }); assert(wants({ move: { id: 5, to: null } }, asof)); assert(wants({ name: 'Groceries', group: 'Essentials', start }, asof));
+  for (const bad of [null, {}, { move: { id: '5/../me', to: 2 } }, { move: { id: 5 } }, { name: 'x', group: 'y', start: '2027-01-11' }, { name: 'x', group: 'y', start: '2020-01-01' }, { name: 'x', group: 'y', start: '2027-01-01&x=1' }]) assert.equal(wants(bad, asof), null, JSON.stringify(bad)) }
 /* recipes */
 { const m = new Function(js_('words.js') + js_('shops.js') + js_('meals.js') + ';return{addUp,fromLines,toLines,needs,search,SHOPS,SECTIONS}')();
   assert.deepEqual([['500g', '250 g'], ['1 tbsp', '2 tbsp'], ['1', ''], ['½ cup', '1 1/2 cups'], ['2', '400g'], ['1 tin', '2 tins'], ['a handful', '1'], ['1kg', '500g'], ['600ml', '400ml']].map(x => m.addUp(...x)), ['750g', '3 tbsp', '1', '2 cups', '2 + 400g', '3 tins', 'a handful + 1', '1.5kg', '1L']);

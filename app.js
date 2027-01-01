@@ -135,7 +135,20 @@ $('main').addEventListener('focusin',e=>{if(e.target.id==='find'&&!wide()){$('fo
 $('main').addEventListener('keydown',e=>{if(e.target.id==='find'&&e.key==='Enter')e.target.blur()});
 
 /* money */
-const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july));
+const money=()=>!fin?'':!fin.asof?tile('money','Money','',`<div class="body"><p class="empty">${!fin.problem||fin.problem==='off'?'PocketSmith isn’t connected yet.':E(fin.problem)}</p></div>`):tile('money','Money',page==='home'?btn('hide','',hide?'Show amounts':'Hide amounts','more'):`<div class="row"><div class="seg" role="group" aria-label="Which year">${[['','Calendar year'],['1','Financial year']].map(([d,t])=>btn('july',d,t,'',`aria-pressed="${july===!!d}"`)).join('')}</div>${btn('hide','',hide?'Show amounts':'Hide amounts')}</div>`,page==='home'?`<div class="body">${moneyTile(fin,hide,july)}</div>`:moneyPage(fin,hide,july,paid));
+/* the payments under each category that's been tapped open, straight from PocketSmith and never kept */
+let paid={},places=[],moving=null,wait;
+async function payments(body){const{data,error}=await sb.functions.invoke('payments',{body}).catch(error=>({error}));return!error&&data?.ok?data:null}
+async function fetchPays(k){const c=(fin?.track||[]).find(c=>keyOf(c)===k);if(!c)return;const d=await payments({name:c.name,group:c.group,start:c.start});
+ if(!paid[k])return;if(d){places=d.places;paid[k]={list:d.payments}}else if(!paid[k].list)paid[k]={bad:true};draw()}
+function openPay(p,k){moving={p,k};$('a-what').textContent=p.payee;$('a-when').textContent=exact(Math.abs(p.amount))+(p.amount<0?' back':'')+', '+onDay(p.date);$('a-bad').textContent='';
+ $('a-to').innerHTML=(places.some(x=>x.id===p.cat)?'':'<option value="">Not sorted yet</option>')+AREAS.map(([n,gs])=>`<optgroup label="${n}">${places.filter(x=>gs.includes(x.group)).map(x=>`<option value="${E(x.id)}">${E(x.name)}</option>`).join('')}</optgroup>`).join('');$('a-to').value=places.some(x=>x.id===p.cat)?p.cat:'';pop('payd')}
+/* PocketSmith has it straight away; the totals take a few seconds to be worked out again */
+async function movePay(p,k,to,undo){if(!await payments({move:{id:p.id,to}}))return false;
+ if(undo){if(paid[k])fetchPays(k)}else if(paid[k]?.list)paid[k]={list:paid[k].list.filter(x=>x.id!==p.id)};draw();
+ toast(undo?`Put “${p.payee}” back`:`Moved “${p.payee}” to ${places.find(x=>x.id===to)?.name||'another category'}. The totals will catch up shortly.`,undo?null:async()=>{if(!await movePay(p,k,p.cat,true))toast('That didn’t go back. Please try again.')});
+ settle(fin?.updated,0);return true}
+function settle(was,n){clearTimeout(wait);wait=setTimeout(async()=>{await load();if(fin?.updated===was&&n<8)return settle(was,n+1);for(const k of Object.keys(paid))fetchPays(k)},4000)}
 
 /* drawing */
 function draw(){const f=document.activeElement,fa=f?.dataset?.a&&[f.dataset.a,f.dataset.i||'',f.dataset.d||''].join(),shut=[...document.querySelectorAll('#main details')].map(d=>d.open);
@@ -194,6 +207,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='page'){if(d==='shopping')at_shop='';return go(d)}
  if(a==='hide'){hide=!hide;keep();return draw()}
  if(a==='july'){july=!!d;keep();return draw()}
+ if(a==='pays'){if(paid[d]&&!paid[d].bad){delete paid[d];return draw()}paid[d]={};draw();return fetchPays(d)}
+ if(a==='again'){paid[d]={};draw();return fetchPays(d)}
+ if(a==='pay'){const p=paid[d]?.list?.find(p=>String(p.id)===id);return p&&openPay(p,d)}
  if(a==='mode'){mode=d;if(mode==='week'&&start.slice(0,7)===today.slice(0,7))start=today;keep();return draw()}
  if(a==='shift')return shift(+d);
  if(a==='day'){shown=d;$('d-h').textContent=full(d);draw();return pop('dayd')}
@@ -400,7 +416,7 @@ let channel;
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 function open(){if(live)return;live=true;route(location.hash.slice(1));show(true);hint();draw();load();
  channel=sb.channel('week');for(const table of['items','shopping','goals','kids','recipes','meals','birthdays','occasions'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>soon());channel.subscribe(st=>{if(st==='SUBSCRIBED')soon()})}
-function shut(){live=false;clearTimeout(again);if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];dates=[];me='';plan='';copy=null;fin=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
+function shut(){live=false;clearTimeout(again);clearTimeout(wait);paid={};places=[];if(channel)sb.removeChannel(channel);items=[];shop=[];goals=[];recipes=[];meals=[];picked.clear();find='';kids=[];folks=[];own=[];dates=[];me='';plan='';copy=null;fin=null;ready=false;problem='';for(const d of document.querySelectorAll('dialog[open]'))d.close();$('main').innerHTML='';try{ear?.abort()}catch{}ear=null;show(false)}
 sb.auth.onAuthStateChange((e,session)=>setTimeout(()=>session?open():shut(),0));
 $('in').onsubmit=async e=>{e.preventDefault();$('bad').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('mail').value.trim(),password:$('pass').value});$('pass').value='';if(error)$('bad').textContent=error.code==='invalid_credentials'||error.status===400?'That email and password don’t match.':'Couldn’t sign in just now. Please try again.'};
 $('out').onclick=()=>sb.auth.signOut({scope:'local'});
@@ -411,6 +427,8 @@ $('wf').onsubmit=async e=>{e.preventDefault();$('w-save').disabled=true;let erro
  if(error)return $('w-bad').textContent={same_password:'That’s already your password, so you can sign in with it.',weak_password:'That one’s too easy to guess. Try something longer.',reauthentication_needed:'Please sign out, sign in again, then change it.'}[error.code]||'That didn’t save. Please try again.';
  $('w-new').value='';$('passd').close();toast('Password changed. Use the new one on your other devices.')};
 /* Siri: each person makes their own key here, so it never has to be typed or sent to anyone */
+$('a-close').onclick=()=>$('payd').close();
+$('af').onsubmit=async e=>{e.preventDefault();const{p,k}=moving,to=Number($('a-to').value)||null,b=$('a-save');if(to===p.cat||!to)return $('payd').close();if(b.disabled)return;b.disabled=true;$('a-bad').textContent='Moving it…';const ok=await movePay(p,k,to);b.disabled=false;if(ok)$('payd').close();else $('a-bad').textContent='That didn’t move. Please try again.'};
 $('siri').onclick=()=>{$('y-got').hidden=true;$('y-key').textContent=$('y-bad').textContent='';$('y-url').textContent=CONFIG.url+'/functions/v1/siri';pop('sirid')};
 $('y-close').onclick=()=>$('sirid').close();$('sirid').addEventListener('close',()=>{$('y-key').textContent=''});
 $('y-make').onclick=async()=>{$('y-make').disabled=true;let r;try{r=await sb.rpc('siri_key')}catch{}$('y-make').disabled=false;if(!r?.data||r.error)return $('y-bad').textContent='That didn’t work. Please try again.';$('y-bad').textContent='';$('y-key').textContent=r.data;$('y-got').hidden=false};
