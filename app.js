@@ -320,7 +320,9 @@ $('shf').onsubmit=async e=>{e.preventDefault();const old=editing,name=$('s-name'
 /* meals: choosing a dinner */
 let nightFor='',cook='',wants=[],reading=0,shots=[],sections=[];
 async function keepMeal(k,m){meals=m?put(meals,m):meals.filter(x=>x.id!==k);draw();busy++;const{error}=m?await sb.from('meals').upsert(m):await sb.from('meals').delete().eq('id',k);busy--;if(error){toast('That didn’t save. Please try again.');load();return false}return true}
-async function setNight(k,r,title=''){const was=dinner(k),m=r||title?{id:k,recipe:r?.id||null,title:r?.name||title}:null;if(!m&&!was)return true;if(!await keepMeal(k,m))return false;toast(m?`${night(k)}: ${m.title}`:`${night(k)}: nothing planned`,()=>keepMeal(k,was));return true}
+async function setNight(k,r,title=''){const was=dinner(k),m=r||title?{id:k,recipe:r?.id||null,title:r?.name||title}:null;if(!m&&!was)return true;if(!await keepMeal(k,m))return false;const tell=()=>toast(m?`${night(k)}: ${m.title}`:`${night(k)}: nothing planned`,()=>keepMeal(k,was));
+ /* a recipe just picked for a day: ask what it needs while they're thinking about it */
+ if(r?.ingredients.length&&was?.recipe!==r.id){$('nightd').close();$('cookd').close();openNeed([r],k,tell)}else tell();return true}
 function openNight(k){nightFor=k;const m=dinner(k);$('m-h').textContent=k===today?'Dinner tonight':'Dinner '+nice(k,today);$('m-text').value=m&&!recipe(m.recipe)?m.title:'';$('m-none').hidden=!m;
  drawNight();pop('nightd')}
 function drawNight(){const m=dinner(nightFor),v=$('m-text').value;$('m-list').innerHTML=search(byName(),m&&v===m.title?'':v).map(r=>`<div class="jr"><button class="name" data-a="serve" data-i="${E(r.id)}"><span class="t">${E(r.name)}</span>${m?.recipe===r.id?'<small>Chosen</small>':''}</button></div>`).join('')||`<p class="empty">${recipes.length?'No recipes match that. Tap Save to use it as it is.':'Recipes you add will be here to choose from.'}</p>`}
@@ -358,11 +360,12 @@ $('rf').onsubmit=async e=>{e.preventDefault();const name=$('r-name').value.trim(
  $('r-save').disabled=true;const ok=await saveRecipe(n);$('r-save').disabled=false;if(!ok)return;$('recd').close();toast(old?'Saved':'Added “'+name+'”',()=>old?saveRecipe(old):dropRecipe(n))};
 /* what do you need? Nothing is ticked to begin with, so only what they choose goes on the list */
 const onList=n=>shop.find(s=>s.needed&&same(s.name)===same(n));
-function openNeed(l){if(!l.length)return;wants=needs(l).map(w=>({...w,many:l.length>1}));$('n-for').textContent='For '+l.map(r=>r.name).join(', ')+'. Tick what you’re out of.';drawNeed();pop('needd')}
+let notNow=null;
+function openNeed(l,k,later){if(!l.length)return;notNow=later||null;$('n-close').textContent=k?'Not now':'Cancel';wants=needs(l).map(w=>({...w,many:l.length>1}));$('n-for').textContent=k?`${l[0].name} is on for ${k===today?'tonight':nice(k,today)}. Tick what to add to the shopping list.`:'For '+l.map(r=>r.name).join(', ')+'. Tick what you’re out of.';drawNeed();pop('needd')}
 function drawNeed(){const row=(w,n)=>{const have=onList(w.name),sub=[w.amount,w.many?w.from.join(' and '):'',have?'Already on the list'+(have.amount?' ('+have.amount+')':''):''].filter(Boolean).join(' · ');return`<div class="jr ${w.on?'on':''}"><button class="tick" data-a="want" data-d="${n}" aria-pressed="${!!w.on}" aria-label="Need ${E(w.name)}"><i></i></button><button class="name" data-a="want" data-d="${n}" tabindex="-1"><span class="t">${E(w.name)}</span>${sub?`<small>${E(sub)}</small>`:''}</button></div>`},f=wants.findIndex(w=>w.staple),n=wants.filter(w=>w.on).length;
  const at=document.activeElement?.dataset?.d;$('n-list').innerHTML=wants.map((w,i)=>(i===f?'<h3>Probably in the cupboard</h3>':'')+row(w,i)).join('');if(at)$('n-list').querySelector(`.tick[data-d="${at}"]`)?.focus({preventScroll:true});
  $('n-all').textContent=n===wants.length?'Untick all':'Tick all';$('n-save').textContent=n?`Add ${n} to the list`:'Add to the list';$('n-save').disabled=!n}
-$('n-all').onclick=()=>{const on=wants.some(w=>!w.on);for(const w of wants)w.on=on;drawNeed()};$('n-close').onclick=()=>$('needd').close();
+$('n-all').onclick=()=>{const on=wants.some(w=>!w.on);for(const w of wants)w.on=on;drawNeed()};$('n-close').onclick=()=>{$('needd').close();notNow?.()};
 $('n-save').onclick=async()=>{const l=wants.filter(w=>w.on).map(w=>{const{buy,check,...t}=toBuy(w.name,addUp(onList(w.name)?.amount,w.amount),'',w);return{...t,sorted:true}});$('n-save').disabled=true;const a=await addShop(l);if(!a)return drawNeed();$('needd').close();picked.clear();draw();toast(l.length===1?`${l[0].name} is on the shopping list`:`${l.length} things are on the shopping list`,a.undo)};
 
 /* the bar at the top */

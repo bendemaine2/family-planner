@@ -1,5 +1,6 @@
 /* Which shop a thing comes from, and spotting shopping in a sentence. Plain functions, no page access. */
-const SHOPS=["Aldi","Woolworths","Panetta's","Harris Farm","Health food store","Chemist Warehouse"],AISLED=["Aldi","Woolworths"];
+/* The list shows shops, then parts of the shop, in these orders. Panetta's goes first because fruit and veg, then bakery, come first on the way round. */
+const SHOPS=["Panetta's","Aldi","Woolworths","Harris Farm","Health food store","Chemist Warehouse"],AISLED=["Aldi","Woolworths"];
 const SECTIONS=['Fruit and veg','Bakery','Meat and fish','Dairy','Tins and jars','Sauces and oils','Spreads','Breakfast','Pantry','Tea and coffee','Chilled and frozen','Drinks','Baby','Household','Bathroom'];
 /* First match wins, so the particular ones come before the general ones */
 const RULES=[

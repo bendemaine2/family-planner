@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else ''
-ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending')]  # name one or more to run just those
+ONLY = [a for a in sys.argv[1:] if a in ('home', 'empty', 'check_screen', 'twice', 'shops', 'order', 'microphone', 'passwords', 'siri', 'meals', 'not_needed', 'usuals', 'children', 'profile', 'coming', 'birthdays', 'events', 'into_job', 'private', 'spending')]  # name one or more to run just those
 FAKE = open(ROOT + '/tests/fake.js').read()
 HEADERS = {h['key']: h['value'] for h in json.load(open(ROOT + '/vercel.json'))['headers'][0]['headers']}  # so the page's security rules are tested too
 TODAY = '2026-12-29'  # a Tuesday
@@ -112,6 +112,14 @@ def shops(b):
     if SHOTS: g.locator('.lists h3 >> text=Chemist Warehouse').scroll_into_view_if_needed(); g.screenshot(path=f'{SHOTS}/chemist.png')
     g.tap('[data-a=thing] >> text=Milk'); g.wait_for_selector('#shd[open]'); g.select_option('#s-shop', 'Chemist Warehouse')
 
+def order(b):
+    # fruit and veg, then bakery, come first: Panetta's leads the list, and they lead inside the other shops too
+    g = ready(open_page(b, fake=FAKE.replace("th('Wraps','Woolworths'", "th('Wraps','Aldi'"))); g.evaluate("self.__fn=()=>{throw 1};0"); add(g, 'sourdough, apples and carrots'); g.wait_for_timeout(150)
+    assert g.locator('section[aria-label=Shopping] .peek .t').all_inner_texts() == ['Apples', 'Bananas', 'Bread', 'Sourdough']
+    g.click('[data-a=page][data-d=shopping]'); assert g.locator('.lists h3').all_inner_texts()[:3] == ["Panetta's", 'Aldi', 'Woolworths']
+    assert g.locator('.lists > div >> nth=1 >> h4').all_inner_texts()[:4] == ['Fruit and veg', 'Bakery', 'Meat and fish', 'Dairy'] and fits(g) and not g.problems, g.problems
+    if SHOTS: g.evaluate("document.querySelector('#toast').style.display='none'"); g.set_viewport_size(dict(width=390, height=1250)); g.screenshot(path=f'{SHOTS}/order.png')
+
 def microphone(b):
     g = ready(open_page(b)); g.evaluate("__ear='dead'"); g.tap('#mic'); g.wait_for_timeout(3800); assert 'keyboard' in g.inner_text('#read')
     g.evaluate('document.activeElement.blur()'); g.tap('#mic'); assert cursor(g) == 'q' and g.get_attribute('#mic', 'aria-pressed') == 'false'
@@ -143,8 +151,12 @@ def meals(b):
     g.click('[data-a=pick][data-i=r3]'); g.click('[data-a=shoppicked]'); assert g.locator('#n-list .jr').count() == 2; g.click('#n-all'); assert g.inner_text('#n-save') == 'Add 2 to the list'; g.click('#n-close')
     # a dinner for a day, from the list, typed, and from the recipe itself
     g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'nightd')
-    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80)
-    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); g.click('#o-close')
+    # picking a recipe asks what it needs straight away. "Not now" keeps the dinner
+    assert is_open(g, 'needd') and g.inner_text('#n-for') == 'Salmon and greens is on for tomorrow. Tick what to add to the shopping list.' and g.is_disabled('#n-save'); g.click('#n-list .name:has-text("Broccoli")'); snap('picked'); g.click('#n-save'); g.wait_for_timeout(100)
+    assert amount('Broccoli') == ('1 head', "Panetta's") and not is_open(g, 'needd')
+    g.click('[data-a=night] >> nth=1'); g.click('[data-a=serve][data-i=r3]'); g.wait_for_timeout(80); assert not is_open(g, 'needd')  # the same one again doesn't ask twice
+    g.click('[data-a=night] >> nth=4'); g.fill('#m-text', 'Takeaway'); g.click('#mf button'); g.wait_for_timeout(80); assert not is_open(g, 'needd')
+    g.click('[data-a=cook][data-i=r2]'); assert g.input_value('#o-day') == '2027-01-01'; g.select_option('#o-day', '2027-01-03'); g.wait_for_timeout(80); assert is_open(g, 'needd') and not is_open(g, 'cookd'); g.click('#n-close'); assert 'Lentil soup' in g.inner_text('#toast')
     assert {r['id']: r['title'] for r in rows(g, 'meals')} == {'2026-12-29': 'Beef tacos', '2026-12-30': 'Salmon and greens', '2026-12-31': 'Leftovers', '2027-01-01': 'Lentil soup', '2027-01-02': 'Takeaway', '2027-01-03': 'Lentil soup'}
     g.click('[data-a=dinner] >> nth=0'); g.wait_for_selector('#cookd[open]'); snap('recipe'); g.click('#o-close')
     # a recipe from screenshots: one ordinary, one very long, which is cut into pieces
@@ -413,7 +425,7 @@ def spending(b):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None); bad = 0
-    for t in [home, empty, check_screen, twice, shops, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending]:
+    for t in [home, empty, check_screen, twice, shops, order, microphone, passwords, siri, meals, not_needed, usuals, children, profile, coming, birthdays, events, into_job, private, spending]:
         if ONLY and t.__name__ not in ONLY: continue
         try: t(b); print('ok  ', t.__name__)
         except Exception as e: bad += 1; print('FAIL', t.__name__, '-', type(e).__name__, str(e)[:400], 'line', e.__traceback__.tb_next.tb_lineno)
