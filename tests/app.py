@@ -372,8 +372,10 @@ def spending(b):
     g.locator('[data-a=page][data-d=money]').first.click(); g.wait_for_timeout(80); d, n = (g.inner_text(f'section[aria-label="{x}"]') for x in ('Discretionary', 'Non-discretionary'))
     assert d.index('This week') < d.index('This month') < d.index('These 3 months') < d.index('This year'), d
     assert '$38 of $114' in d and '$76 left' in d and '$58 less than last year by now' in d and '$24 of this was carried over' in d and '$30 over' in d, d
-    assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and 'Mortgage' not in n, n  # no budget: folded away
-    g.tap('section[aria-label="Non-discretionary"] summary'); n = g.inner_text('section[aria-label="Non-discretionary"]'); assert 'Mortgage' in n and '$300 more than last year by now' in n and 'No last year to compare' in n, n
+    assert 'Groceries' in n and 'Clothing' in n and 'Gifts' not in n and n.index('Clothing') < n.index('No budget set') < n.index('Mortgage'), n
+    assert d.count('On track') == 3 and d.count('A little ahead') == 1 and d.count('Over budget') == 1 and 'Budget to today: $33' in d, d  # two days into a week
+    assert g.locator('section[aria-label="Non-discretionary"] .pr').count() == 4 and 'Budget to today' not in n[n.index('No budget set'):], n
+    assert 'Mortgage' in n and 'Last year by now: $4,200' in n and '$300 more' in n and '$130 less' in n, n
     assert '2 of your 8 budgets are running ahead' in g.inner_text('.say') and g.locator('text=Set targets').count() == 0 and fits(g)
     g.tap('section[aria-label="Money"] [data-a=hide]'); g.wait_for_timeout(60); assert '$' not in g.inner_text('section[aria-label="Money"]'); g.tap('section[aria-label="Money"] [data-a=hide]')
     # a summary from before the budgets were read
