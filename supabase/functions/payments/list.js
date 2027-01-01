@@ -1,9 +1,9 @@
 /* The payments behind one category on the money page, and the categories one can be moved to. No network access, so it can be tested alone.
    Which payments count, and where, has to match summary() in money-refresh, so the sorting comes from there. */
-import { plusDays, shareOut, sorter } from '../money-refresh/summary.js';
+import { endOf, plusDays, shareOut, sorter } from '../money-refresh/summary.js';
 
 /* A payment shared over several weeks can count now though it was paid before this period began, so look back far enough to find it */
-export const lookFrom = (start, spreads) => spreads.filter(x => x.start <= start && x.end >= start).map(x => plusDays(x.paid, -10)).concat(start).sort()[0];
+export const lookFrom = (start, spreads) => spreads.filter(x => x.start <= start && endOf(x) >= start).map(x => plusDays(x.paid, -10)).concat(start).sort()[0];
 
 export function paymentsIn({ txs, cats, name, group, start, asof, spreads = [] }) {
   const sort = sorter(cats), all = [];

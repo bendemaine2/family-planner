@@ -113,6 +113,7 @@ assert.equal(g.group, 'Essentials'); assert.equal(g.m.at(-1), 80, 'a refund come
 /* shared by its id: still found once the bank has settled the name and amount, and only the one tapped */
 { const pays = [['a', 140, 1], ['b', 140, 2], ['SETTLED', 141, 3]].map(([payee, out, id]) => ({ id, payee, out, date: '2027-01-06' })), x = { id: 9, payee: 'b', amount: 140, paid: '2027-01-06', start: '2027-01-01', end: '2027-03-31', months: 3 };
   const got = l => [...new Set(shareOut(pays, l).filter(s => s.shared).map(s => s.id))]; assert.deepEqual([got([{ ...x, tx: 1 }]), got([{ ...x, tx: 3 }]), got([{ ...x, tx: 77 }]), got([x, { ...x, tx: 2, id: 8 }])], [[1], [3], [2], [2]]);
+  const was = { payee: 'b', amount: 140, paid: '2027-01-06', start: '2027-01-04', weeks: 2 }; assert.equal(shareOut(pays, [was]).filter(s => s.shared).at(-1).date, '2027-01-17', 'works before the database step too'); assert.equal(lookFrom('2027-01-17', [was]), '2026-12-27');
   const s = shareOut(pays.slice(2), [{ ...x, tx: 3 }]); assert.deepEqual([s.length, Math.round(s.reduce((n, t) => n + t.out, 0))], [90, 141], 'the settled amount is what counts') }
 { const { shareDays, ruleWords } = new Function(js_('words.js') + js_('money.js') + ';return{shareDays,ruleWords}')();
   assert.deepEqual([['2027-01-01', 18, 'week'], ['2027-01-03', 1, 'week'], ['2027-01-31', 3, 'month'], ['2027-11-30', 4, 'month']].map(([d, n, unit]) => shareDays(d, { n, unit })), [['2026-12-28', '2027-05-02'], ['2026-12-28', '2027-01-03'], ['2027-01-01', '2027-03-31'], ['2027-11-01', '2028-02-29']]);
